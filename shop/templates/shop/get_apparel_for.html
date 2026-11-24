@@ -277,17 +277,21 @@
                 <a href="/">Home</a> > <a href="#">Get Apparel For</a>
             </div>
             
-            <!-- Main Title -->
+            <!-- Main Title (hidden when the page uses an uploaded HTML file: the HTML has its own) -->
+            {% if not page_html %}
             <h1 class="church-merch-main-title">{{i.title}}</h1>
             {% autoescape off %}
             <p class="church-merch-subtitle">{{i.subtitle}}</p>
             {% endautoescape %}
+            {% endif %}
             
             <div class="row">
                 <!-- Main Content (the left "Contents" sidebar was removed) -->
                 <div class="col-12">
-                    <!-- Hero Image -->
+                    <!-- Hero Image (not with an uploaded HTML file) -->
+                    {% if not page_html %}
                     <img src="/media/{{i.image}}" alt="{{i.title}}" class="church-merch-hero-image">
+                    {% endif %}
                     
                     <!-- Author Section -->
                     <!-- <div class="church-merch-author-section">
@@ -398,11 +402,13 @@
                     </section> -->
                     
                     <!-- Call to Action Section (same block as the blog) -->
+                    {% if not page_html %}
                     <div class="church-merch-cta-section">
                         <h3 class="church-merch-cta-title">Every great shirt starts with "what if..."</h3>
                         <p class="church-merch-cta-text">What if your logo looked that good on a hoodie? What if your inside joke became your team uniform? What if premium quality didn't mean premium hassle? Try our design studio and find out. Choose, customize, order. We handle the rest</p>
                         <a href="/design-lab/" class="church-merch-cta-button">Start Your What If!</a>
                     </div>
+                    {% endif %}
 
                     <!-- <div class="church-merch-cta-section">
                         <h3 class="church-merch-cta-title">Now that you've learned about some popular church apparel trends, are you inspired?</h3>

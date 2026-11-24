@@ -277,9 +277,11 @@
                 <a href="#">Home</a> > <a href="#">Blog</a>
             </div>
             
-            <!-- Main Title -->
+            <!-- Main Title (hidden when the post uses an uploaded HTML file: the HTML has its own) -->
+            {% if not page_html %}
             <h1 class="church-merch-main-title">{{post.title}}</h1>
             <p class="church-merch-subtitle">{{post.excerpt}}</p>
+            {% endif %}
             
             <div class="row">
                 {% if not page_html %}
@@ -312,8 +314,10 @@
 
                 <!-- Main Content (full width when there is no sidebar) -->
                 <div class="{% if page_html %}col-12{% else %}col-lg-9 col-md-8{% endif %}">
-                    <!-- Hero Image -->
+                    <!-- Hero Image (not with an uploaded HTML file) -->
+                    {% if not page_html %}
                     <img src="{{post.image.url}}" alt="Person wearing white t-shirt with religious text" class="church-merch-hero-image">
+                    {% endif %}
                     
                     <!-- Author Section -->
                     <!-- <div class="church-merch-author-section">
@@ -424,13 +428,15 @@
                         </div>
                     </section> -->
                     
-                    <!-- Call to Action Section -->
+                    <!-- Call to Action Section (not with an uploaded HTML file) -->
+                    {% if not page_html %}
                     <div class="church-merch-cta-section">
                         <h3 class="church-merch-cta-title">Every great shirt starts with "what if..."</h3>
                         <p class="church-merch-cta-text">What if your logo looked that good on a hoodie? What if your inside joke became your team uniform? What if premium quality didn't mean premium hassle? Try our design studio and find out. Choose, customize, order. We handle the rest</p>
                         <!-- <p class="church-merch-cta-text">Our team of printing pros and product specialists is here to help you determine what garments are best for you and your community's needs, and we know when you need it.</p> -->
                         <a href="/design-lab/" class="church-merch-cta-button">Start Your What If!</a>
                     </div>
+                    {% endif %}
                     
                     <!-- More Articles Section -->
                     <!-- <div class="church-merch-more-articles mb-5">

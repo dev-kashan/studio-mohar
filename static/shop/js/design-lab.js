@@ -8,9 +8,10 @@
    covers the WHOLE photo of that side, so customers can design anywhere
    (also on the sleeves). A design is stored in
    "design units" (600 wide), so it moves to another product unchanged.
-   Price = (size price + print price of each side with artwork) x promo
-           x quantity tier + embroidery price x embroidered artworks.
-   The same formula runs on the server (views._dl_quote).
+   Price = (size price x promo + print price of each side with artwork
+            + embroidery price x embroidered artworks) x quantity tier.
+   The same formula runs on the server (views._unit_price / _dl_quote).
+   No artwork = blank garment (no print price), bought through /cart/add-blank/.
    ===================================================================== */
 (function () {
     'use strict';
@@ -20,8 +21,11 @@
     var W = 600;                                   // width of every design area, in design units
     var PROPS = ['dlId', 'dlMethod', 'dlName', 'dlNotes'];
     var MAX_PIXELS = 1600;                         // uploaded images are kept at most this big in the editor
-    var TEXT_COLORS = [['White', '#ffffff'], ['Black', '#1c1f1b'], ['Gold', '#d4a72c'], ['Navy', '#252a46'],
-                       ['Red', '#e3283a'], ['Forest green', '#1d3a2c'], ['Pink', '#f2a7bf'], ['Grey', '#8a9086']];
+    var TEXT_COLORS = [['White', '#ffffff'], ['Black', '#1c1f1b'], ['Grey', '#8a9086'], ['Silver', '#c4c7c2'],
+                       ['Gold', '#d4a72c'], ['Yellow', '#f5d33b'], ['Orange', '#ee7b30'], ['Red', '#e3283a'],
+                       ['Maroon', '#7a1f2b'], ['Pink', '#f2a7bf'], ['Hot pink', '#e0457b'], ['Purple', '#6b4c9a'],
+                       ['Navy', '#252a46'], ['Royal blue', '#2b5ba8'], ['Sky blue', '#7cc3ea'], ['Teal', '#1f8a8a'],
+                       ['Forest green', '#1d3a2c'], ['Kelly green', '#2e9b4e'], ['Olive', '#6f7a3a'], ['Brown', '#7a5134']];
     var LABELS = DATA.sideLabels;
 
     var $ = function (id) { return document.getElementById(id); };
@@ -225,10 +229,22 @@
     }
 
     // Use the product picked in the pickers (keeps the design)
+    // Quantities from the link (Instant Quote / product page) by size label or name -> this colour's sizes
+    function qtyFromLink(color) {
+        var raw = DATA.start.rawSizes || {}, out = {};
+        color.sizes.forEach(function (z) {
+            var n = raw[z.name] || raw[z.label] || raw[z.label.toUpperCase()] || 0;
+            if (z.label === 'One size' || z.name === 'One size') n = n || raw.OS || 0;
+            if (n > 0) out[z.name] = n;
+        });
+        return out;
+    }
+
     function applyPick() {
         saveSide();
         state.style = state.pickStyle;
         state.color = state.pickColor;
+        if (!Object.keys(state.qty).some(function (k) { return state.qty[k] > 0; })) state.qty = qtyFromLink(state.color);
         state.changing = false;
         if (!state.color.sides[state.side]) state.side = firstSide();
         state.dirty = state.dirty || hasArt();
@@ -355,7 +371,10 @@
     function layout() {
         if (state.view !== 'editor' || !canvas) return;
         var box = $('dlStageBox'), img = $('dlPhoto');
-        if (!img.naturalWidth) return;
+        if (!img.naturalWidth) {                  // photo not decoded yet: try again on the next frames
+            if (!layout.wait) { layout.wait = true; requestAnimationFrame(function () { layout.wait = false; setTimeout(layout, 60); }); }
+            return;
+        }
         var cs = window.getComputedStyle(box);
         var maxW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
         var maxH = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
@@ -513,18 +532,12 @@
         el.querySelector('.dl-art-side').textContent = LABELS[i.side];
         el.querySelector('.dl-art-name').textContent = title;
         el.querySelector('legend').textContent = 'How to make the ' + LABELS[i.side] + ' artwork';
-        if (i.type !== 'image') el.querySelector('.dl-methods').remove();   // text: print only, no choice
         var group = 'dl-m-' + (withRemove ? 'd-' : 'p-') + i.id;   // one radio group per list
         all('input', el).forEach(function (inp) {
             inp.name = group;
             inp.checked = inp.value === i.method;
             inp.addEventListener('change', function () { setMethod(i.side, i.id, inp.value); });
         });
-        if (i.method === 'embroidery') {
-            var note = el.querySelector('.dl-art-note');
-            note.hidden = false;
-            note.textContent = 'Embroidery adds ' + money(DATA.pricing.emb) + ' per piece for this artwork.';
-        }
         var rm = el.querySelector('.dl-remove');
         if (rm) {
             rm.setAttribute('aria-label', 'Remove ' + LABELS[i.side] + ' artwork ' + title);
@@ -536,16 +549,11 @@
     function renderArts() {
         if (!state.style) return;
         var items = visibleItems();
-        var list = $('dlArts'), priceList = $('dlPriceArts');
-        var keepTop = list.scrollTop, keepPriceTop = priceList.scrollTop;   // the lists scroll; keep the place
+        var list = $('dlArts');
+        var keepTop = list.scrollTop;   // the list scrolls; keep the place
         list.innerHTML = '';
-        priceList.innerHTML = '';
-        items.forEach(function (i) {
-            list.appendChild(artCard(i, true));
-            priceList.appendChild(artCard(i, false));
-        });
+        items.forEach(function (i) { list.appendChild(artCard(i, true)); });
         list.scrollTop = keepTop;
-        priceList.scrollTop = keepPriceTop;
         // A new or selected layer scrolls into view inside the list (not the whole page)
         var act = list.querySelector('.dl-art.is-active');
         if (act && (act.offsetTop < list.scrollTop || act.offsetTop + act.offsetHeight > list.scrollTop + list.clientHeight)) {
@@ -572,9 +580,8 @@
         var bar = $('dlMbar');
         bar.hidden = !o || state.step !== 'design';
         if (o) {
-            var isImage = o.type === 'image';   // text is print only: no Print / Embroidery choice
-            $('dlMbarTitle').textContent = LABELS[state.side] + (isImage ? ' artwork · how should we make it?' : ' text');
-            bar.querySelector('.dl-methods').style.display = isImage ? '' : 'none';
+            var isImage = o.type === 'image';   // images and texts: Print or Embroidery
+            $('dlMbarTitle').textContent = LABELS[state.side] + (isImage ? ' artwork' : ' text') + ' · how should we make it?';
             all('input[name="dlMbarMethod"]').forEach(function (inp) { inp.checked = inp.value === (o.dlMethod || 'print'); });
         }
         all('.dl-art').forEach(function (el) { el.classList.remove('is-active'); });
@@ -618,10 +625,30 @@
             });
             box.appendChild(b);
         });
+        // Any other colour: the browser's colour wheel
+        var known = TEXT_COLORS.some(function (c) { return c[1].toLowerCase() === String(state.textColor).toLowerCase(); });
+        var wheel = document.createElement('label');
+        wheel.className = 'dl-swatch dl-wheel' + (known ? '' : ' is-custom');
+        wheel.title = 'Pick any colour';
+        wheel.setAttribute('aria-pressed', known ? 'false' : 'true');
+        wheel.innerHTML = '<span></span><input type="color" aria-label="Pick any text colour">';
+        var input = wheel.querySelector('input');
+        input.value = /^#[0-9a-f]{6}$/i.test(state.textColor) ? state.textColor : '#ffffff';
+        if (!known) wheel.firstChild.style.background = state.textColor;
+        input.addEventListener('input', function () {
+            state.textColor = input.value;
+            wheel.firstChild.style.background = input.value;
+            liveText();
+        });
+        input.addEventListener('change', renderTextColours);
+        box.appendChild(wheel);
     }
 
-    // Text is always printed (no embroidery option for text)
-    function textMethod() { return 'print'; }
+    // Text can be printed or embroidered (radio buttons in the text panel)
+    function textMethod() {
+        var r = document.querySelector('input[name="dlTextMethod"]:checked');
+        return r ? r.value : 'print';
+    }
     function selectedText() { var o = canvas.getActiveObject(); return o && o.type === 'i-text' ? o : null; }
 
     // Changing font / colour / method updates the selected text right away
@@ -684,6 +711,7 @@
             if (!selectedText()) {
                 $('dlTextInput').value = '';
                 $('dlTextAdd').textContent = 'Add text';
+                all('input[name="dlTextMethod"]').forEach(function (r) { r.checked = r.value === 'print'; });
             }
             renderTextColours();
             setTimeout(function () { $('dlTextInput').focus(); }, 30);
@@ -848,23 +876,26 @@
         // Print cost only for sides that actually have a design (no design yet = blank apparel price)
         var printCost = used.reduce(function (a, side) { return a + p.sides[side]; }, 0);
         var embItems = items.filter(function (i) { return i.method === 'embroidery'; });
+        var embCost = p.emb * embItems.length;
         var promo = c.is_promo ? s.promoPct : 0;
+        // piece = (garment x promo + prints + embroidery) x quantity tier - same as views._unit_price
+        function piece(z, pct) { return (z.price * (1 - promo / 100) + printCost + embCost) * (1 - pct / 100); }
         var q = 0, sub = 0;
         c.sizes.forEach(function (z) {
             var n = state.qty[z.name] || 0;
             q += n;
-            sub += n * (z.price + printCost) * (1 - promo / 100);
+            sub += n * piece(z, 0);
         });
         var tier = tierFor(q), pct = tier ? tier.pct : 0;
         var total = 0;
         c.sizes.forEach(function (z) {
             var n = state.qty[z.name] || 0;
-            if (n) total += n * round2((z.price + printCost) * (1 - promo / 100) * (1 - pct / 100) + p.emb * embItems.length);
+            if (n) total += n * round2(piece(z, pct));
         });
-        var lowest = Math.min.apply(null, c.sizes.map(function (z) { return z.price; })) + printCost;
-        var base = q ? (sub / q) : lowest * (1 - promo / 100);      // apparel + print, before the tier
+        var lowest = Math.min.apply(null, c.sizes.map(function (z) { return piece(z, 0); }));
+        var base = q ? (sub / q) : lowest;      // one piece with everything, before the tier
         return { q: q, total: total, each: q ? total / q : 0, pct: pct, used: used, embItems: embItems,
-                 base: base, baseEach: base * (1 - pct / 100), embEach: p.emb * embItems.length };
+                 base: base, baseEach: base * (1 - pct / 100), embPiece: embCost * (1 - pct / 100) };
     }
 
     function renderPrice() {
@@ -879,14 +910,14 @@
             html += '<div><div class="dl-each"><strong>' + money(r.each) + '</strong><span>each</span></div>' +
                     '<span class="dl-total"><strong>' + money(r.total) + '</strong> total for ' + plural(r.q, 'piece', 'pieces') + '</span></div>';
         } else {
-            html += '<div><div class="dl-each"><strong>From ' + money(r.base + r.embEach) + '</strong><span>each</span></div>' +
+            html += '<div><div class="dl-each"><strong>From ' + money(r.base) + '</strong><span>each</span></div>' +
                     '<span class="dl-total">Enter how many you need in each size to see your price.</span></div>';
         }
         if (next.length) {
             html += '<div class="dl-tiers"><span class="dl-tiers-title">Buy more, save more</span>';
             next.forEach(function (t) {
                 html += '<div class="dl-tier"><span>' + t.min + '+ pieces</span><span>' +
-                        money(r.base * (1 - t.pct / 100) + r.embEach) + ' each</span><span>' +
+                        money(r.base * (1 - t.pct / 100)) + ' each</span><span>' +
                         (r.q ? 'add ' + (t.min - r.q) : '') + '</span></div>';
             });
             html += '</div>';
@@ -895,12 +926,13 @@
         // Price step lines
         var sides = r.used.map(function (s) { return LABELS[s].toLowerCase(); }).join(' + ');
         // Apparel + print line = total minus embroidery, so the lines always add up to the total
-        var baseTotal = r.total - DATA.pricing.emb * r.embItems.length * r.q;
-        var lines = '<div class="dl-line"><span>' + esc(state.style.name) + (sides ? ' + print (' + sides + ')' : '') + '<small>' +
+        var embLine = r.embItems.length ? r.embPiece / r.embItems.length : 0;   // one embroidery, after the tier
+        var baseTotal = r.total - embLine * r.embItems.length * r.q;
+        var lines = '<div class="dl-line"><span>' + esc(state.style.name) + (sides ? ' + print (' + sides + ')' : ' · blank, no print') + '<small>' +
                     money(r.q ? baseTotal / r.q : r.baseEach) + ' × ' + r.q + '</small></span><span>' + money(baseTotal) + '</span></div>';
         r.embItems.forEach(function (i) {
-            lines += '<div class="dl-line"><span>Embroidery · ' + LABELS[i.side] + '<small>' + money(DATA.pricing.emb) + ' × ' + r.q +
-                     '</small></span><span>' + money(DATA.pricing.emb * r.q) + '</span></div>';
+            lines += '<div class="dl-line"><span>Embroidery · ' + LABELS[i.side] + '<small>' + money(embLine) + ' × ' + r.q +
+                     '</small></span><span>' + money(embLine * r.q) + '</span></div>';
         });
         if (r.embItems.length) lines += '<p class="dl-hint">Embroidery is an estimate until we check your stitch count.</p>';
         lines += '<div class="dl-rule"></div>' +
@@ -909,7 +941,7 @@
         if (next.length && r.q) {
             lines += '<div class="dl-pricebox"><div class="dl-tiers" style="border:0;padding:0"><span class="dl-tiers-title">Buy more, save more</span>';
             next.forEach(function (t) {
-                lines += '<div class="dl-tier"><span>' + t.min + '+ pieces</span><span>' + money(r.base * (1 - t.pct / 100) + r.embEach) +
+                lines += '<div class="dl-tier"><span>' + t.min + '+ pieces</span><span>' + money(r.base * (1 - t.pct / 100)) +
                          ' each</span><span>add ' + (t.min - r.q) + '</span></div>';
             });
             lines += '</div></div>';
@@ -918,7 +950,7 @@
         var parts = state.color.sizes.filter(function (z) { return state.qty[z.name] > 0; })
             .map(function (z) { return z.label + ' ' + state.qty[z.name]; });
         $('dlSizeSummary').textContent = parts.length ? parts.join(' · ') : 'No sizes yet';
-        $('dlArrives').textContent = DATA.arrives;
+        $('dlArrives').textContent = r.embItems.length ? DATA.arrivesEmb : DATA.arrives;   // embroidery takes longer
     }
 
     function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
@@ -933,7 +965,7 @@
     }
 
     function goPrice() {
-        if (!visibleItems().length) { toast('Upload an image or add text first.', true); return; }
+        // No artwork is fine: the customer can buy the blank garment
         state.step = 'price';
         renderStep();
         renderArts();
@@ -1172,7 +1204,33 @@
         if (state.view === 'style') { if (state.pickStyle) { state.pickColor = null; showView('colour'); } return; }
         if (state.view === 'colour') { applyPick(); return; }
         if (state.step === 'design') { goPrice(); return; }
-        openModal('dlCart');
+        addToCart();
+    }
+
+    // Artwork -> "You're almost there!" popup (save + cart). No artwork -> the blank garment.
+    function addToCart() {
+        if (visibleItems().length) { openModal('dlCart'); return; }
+        buyBlank();
+    }
+    function buyBlank() {
+        if (!quote().q) { toast('Please enter how many pieces you need in each size.', true); return; }
+        var qty = {};
+        state.color.sizes.forEach(function (z) { if (state.qty[z.name] > 0) qty[z.name] = state.qty[z.name]; });
+        var fd = new FormData();
+        fd.append('product_id', state.style.id);
+        fd.append('color_id', state.color.id);
+        fd.append('sizes', JSON.stringify(qty));
+        toast('Adding to cart…');
+        fetch(DATA.urls.blank, {
+            method: 'POST', body: fd, credentials: 'same-origin',
+            headers: { 'X-CSRFToken': getCookie('csrftoken'), 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (res) {
+            return res.json().catch(function () { return { success: false }; });
+        }).then(function (res) {
+            if (!res.success) { toast(res.error || 'Something went wrong. Please try again.', true); return; }
+            state.dirty = false;
+            window.location.href = res.cart_url || DATA.urls.cart;
+        }).catch(function () { toast('Could not add to cart - please check your connection and try again.', true); });
     }
 
     function updateUrl() {
@@ -1201,9 +1259,14 @@
             var what = b.dataset.open;
             if (what === 'upload') openModal('dlUpload');
             if (what === 'save') openModal('dlSave');
-            if (what === 'cart') openModal('dlCart');
+            if (what === 'cart') addToCart();
         }); });
         $('dlReview').addEventListener('click', goPrice);
+        $('dlSizeChart').addEventListener('click', function (e) {
+            e.preventDefault();
+            $('dlChartImg').src = this.href;
+            openModal('dlChart');
+        });
         $('dlNextSide').addEventListener('click', function () {
             var av = availableSides();
             switchSide(av[(av.indexOf(state.side) + 1) % av.length]);
@@ -1289,6 +1352,8 @@
 
         $('dlPhoto').addEventListener('load', layout);
         window.addEventListener('resize', layout);
+        window.addEventListener('load', layout);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
         if (window.ResizeObserver) new ResizeObserver(layout).observe($('dlStageBox'));
         window.addEventListener('beforeunload', function (e) {
             if (state.dirty && hasArt()) { e.preventDefault(); e.returnValue = ''; }
@@ -1305,6 +1370,7 @@
             state.style = style;
             state.color = style.colors.filter(function (c) { return c.id === s.color; })[0] || style.colors[0];
             state.qty = s.sizes || {};
+            if (!Object.keys(state.qty).length) state.qty = qtyFromLink(state.color);
             if (s.design) {
                 state.uid = s.design.uid;
                 state.name = s.design.name;
@@ -1312,8 +1378,6 @@
                 SIDES.forEach(function (side) {
                     var c = s.design.sides[side];
                     state.designs[side] = c && c.objects ? { objects: c.objects } : null;
-                    // Older saved designs may have embroidered text; text is print only now
-                    if (c && c.objects) c.objects.forEach(function (o) { if (o.type !== 'image') o.dlMethod = 'print'; });
                 });
             }
             state.side = firstSide();

@@ -351,6 +351,13 @@ class ProductPhotoInline(admin.TabularInline):
     fields = ('image', 'label', 'color', 'order')
     verbose_name_plural = "Extra photos (on model, fabric...)"
 
+
+class ProductFaqInline(admin.TabularInline):
+    model = ProductFaq
+    extra = 0
+    fields = ('question', 'answer', 'order')
+    verbose_name_plural = "FAQs (shown on the product page)"
+
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     fieldsets = [
@@ -369,6 +376,14 @@ class ProductAdmin(admin.ModelAdmin):
                         ('live', 'promo_percent'),
                         ('Meta_title', 'Meta_description'),
                 ),
+        }),
+        # Specs table under "Details" on the product page (Fabric, Weight, Fit...).
+        # Empty fields are simply not shown.
+        ("Product page specs (Details tab)", {
+            "fields": (('fabric_composition', 'fabric_weight'),
+                       ('fit', 'softness'),
+                       ('durability', 'construction_quality')),
+            "description": "Fabric, Weight, Fit, Softness, Durability and Construction rows on the product page. Leave a box empty to hide that row.",
         }),
         # "Competition Details" fieldset removed (not used any more).
     ]
@@ -390,7 +405,7 @@ class ProductAdmin(admin.ModelAdmin):
     list_filter =('product_type', 'product_id' , 'categories__category_name' ,   'Availibility' , 'live' , 'pub_date',)
     list_editable = ('live', ) 
     search_fields = ('product_name' ,'categories__category_name'  , 'categories__category' , 'desc', 'pub_date')
-    inlines = [ProductAttributeAdminInline, ProductColorInline, ProductPhotoInline]
+    inlines = [ProductAttributeAdminInline, ProductColorInline, ProductPhotoInline, ProductFaqInline]
     change_list_template = 'admin/shop/bulk_change_list.html'  # adds the "Bulk import" button
 
     def get_urls(self):
@@ -507,6 +522,7 @@ class CategoryAdmin(admin.ModelAdmin):
         ("Category", {
             "fields": (('category_name', 'active'),
                        ('slug', 'display_order', 'is_pinned'),
+                       ('max_print_sides',),
                        ('Category_image', 'cate_image')),
             "description": "The image is the card on the All products page. URL: /<slug>/ shows every live style of this category.",
         }),
@@ -638,6 +654,25 @@ class ColorAdmin(admin.ModelAdmin):
     search_fields = ('color_code' , 'color_name' , 'Available' , 'date')
 
 admin.site.register(Color , ColorAdmin)
+
+
+@admin.register(ColorFamily)
+class ColorFamilyAdmin(admin.ModelAdmin):
+    """Colour groups for the shop colour filter. Pick one for each colour under 08. Colors."""
+    fields = (('name', 'slug'), ('swatch', 'multi'), 'order')
+    prepopulated_fields = {'slug': ('name',)}
+    list_display = ('name', 'swatch_dot', 'slug', 'color_count', 'order')
+    list_editable = ('order',)
+    search_fields = ('name', 'slug')
+
+    @admin.display(description='Dot')
+    def swatch_dot(self, obj):
+        return format_html('<span style="display:inline-block;width:22px;height:22px;border-radius:50%;'
+                           'border:1px solid #ccc;background:{}"></span>', obj.css())
+
+    @admin.display(description='Colours')
+    def color_count(self, obj):
+        return obj.colors.count()
 
 
 
@@ -814,6 +849,11 @@ class LayoutAdmin(admin.ModelAdmin):
     fieldsets = (
         ('Header & Hero Section', {
             'fields': ('logo', 'favicon', 'header_banner_text', 'header_button_text', 'hero_title', 'hero_image')
+        }),
+        # Same "Upload HTML" option as blog posts, services and get-apparel-for pages
+        ('Home page HTML', {
+            'fields': ('home_html_file',),
+            'description': 'Upload an .html file to show it as the whole home page (site header and footer stay). Clear it to go back to the normal home page.',
         }),
     )
 

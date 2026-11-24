@@ -8,6 +8,10 @@ Use our online design lab to create unique t-shirts, hoodies & more.">
 {% endblock head %}
 
 {% block body %}
+{% if page_html %}
+<!-- Home page HTML uploaded in the admin (19. Layout -> Home page HTML) replaces the whole home page -->
+<main class="sm-home-html"><div class="sm-uploaded-html">{{ page_html|safe }}</div></main>
+{% else %}
 <style>
     .insta-post {
     width: 100%;
@@ -863,4 +867,5 @@ Use our online design lab to create unique t-shirts, hoodies & more.">
 </section> -->
 
 </body>
+{% endif %}
 {% endblock body %}

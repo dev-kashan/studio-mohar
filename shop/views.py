@@ -507,6 +507,9 @@ def index(request):
 
 
     params = {'mockup_products':mockup_products, 'i_posts':i_posts}
+    # "Home page HTML" uploaded in the admin (19. Layout) replaces the home page content
+    layout = Layout.objects.first()
+    params['page_html'] = layout.uploaded_html() if layout else ''
 
     return render(request, 'shop/new_index.html', params)
 
@@ -2526,7 +2529,7 @@ def _design_lab_products():
 def _product_colors(product):
     """Colours of a product, in admin order: [{id, name, hex, family, is_promo, photos, attr_id, sizes}]"""
     attrs = (ProductAttribute.objects.filter(product=product, color__isnull=False)
-             .select_related('color', 'size').order_by('id'))
+             .select_related('color', 'color__family', 'size').order_by('id'))
     photos = {pc.color_id: pc for pc in product.color_photos.all()}
     extras = list(product.photos.all())
     colors = {}
@@ -2536,7 +2539,7 @@ def _product_colors(product):
             pc = photos.get(a.color_id)
             c = colors[a.color_id] = {
                 'id': a.color_id, 'name': a.color.color_name or '', 'hex': a.color.color_code or '#cccccc',
-                'family': a.color.family, 'is_promo': bool(pc and pc.is_promo),
+                'family': a.color.family.slug if a.color.family else '', 'is_promo': bool(pc and pc.is_promo),
                 'order': (pc.order if pc else 9999, a.color.color_name or ''),
                 'photos': (pc.views() if pc else []) + [(p.label or 'Photo', p.image.url) for p in extras if p.color_id in (None, a.color_id)],
                 'attr_id': a.id, 'sizes': {},
@@ -2614,7 +2617,8 @@ def category_styles(request, cat_slug):
             'more': max(0, len(colors) - 5),
         })
 
-    family_options = [(k, label, COLOR_FAMILY_SWATCH.get(k, '#ccc')) for k, label in COLOR_FAMILIES if k in families]
+    # Families come from the admin (08.1 Color Families); only the ones these styles use are shown
+    family_options = [(f.slug, f.name, f.css()) for f in ColorFamily.objects.filter(slug__in=families)]
     others = Category.objects.filter(active=True).exclude(pk=category.pk).order_by('-is_pinned', 'display_order')
     others = [c for c in others if c.slug and c.live_styles().exists()]
     return render(request, 'shop/category_styles.html', {
@@ -2623,6 +2627,7 @@ def category_styles(request, cat_slug):
     })
 
 
+@ensure_csrf_cookie  # "Buy blank" posts to /cart/add-blank/ with the csrftoken cookie
 def style_page(request, cat_slug, style_slug):
     """The product (style) page from the client's 'Signature Tee' design."""
     product = get_object_or_404(_design_lab_products().select_related('categories', 'customize_mockup_template'),
@@ -2647,10 +2652,19 @@ def style_page(request, cat_slug, style_slug):
         arrives = f'{first_day:%b} {first_day.day} – {last_day:%b} {last_day.day}'
 
     promo_on = bool(product.promo_percent and product.promo_percent > 0)
+    pricing = _dl_pricing()
     page_data = {
         'productId': product.product_id,
         'productName': product.product_name,
         'frontPrice': front_price,
+        # Print / embroidery add-ons (client's pricing layout): print = front price per side,
+        # embroidery = front price + embroidery extra per location
+        'embExtra': pricing['emb'],
+        'maxPrint': (product.categories.max_print_sides if product.categories else 4) or 4,
+        'maxEmb': pricing['maxEmb'],
+        'arrivesEmb': _arrives(pricing['embDays']),
+        'blankUrl': '/cart/add-blank/',
+        'cartUrl': '/cart/',
         'promoPct': float(product.promo_percent or 0) if promo_on else 0,
         'tiers': tiers,
         'startColor': start['id'],
@@ -2671,6 +2685,8 @@ def style_page(request, cat_slug, style_slug):
         'arrives': arrives,
         'competitors': CompetitorProduct.objects.filter(main_product=product),
         'page_data': page_data,
+        'faqs': product.faqs.all(),
+        'help_url': '/contact_sales/',
     })
 
 
@@ -2767,7 +2783,31 @@ def _dl_pricing():
     else:
         sides, emb = {s: 10.0 for s in DL_SIDES}, 5.0
     _, tiers = _price_tiers()
-    return {'sides': sides, 'emb': emb, 'tiers': tiers}
+    return {'sides': sides, 'emb': emb, 'tiers': tiers,
+            # Embroidery moves the delivery date later; product page limit of embroidery locations
+            'embDays': int(pricing.embroidery_extra_days) if pricing else 5,
+            'maxEmb': int(pricing.max_embroidery) if pricing else 10}
+
+
+def _arrives(extra_days=0):
+    """'Nov 27–Dec 2' delivery window from the product page settings (+ extra days for embroidery)."""
+    page = ProductPageSettings.load()
+    today = date.today()
+    first_day = today + timedelta(days=page.delivery_min_days + extra_days)
+    last_day = today + timedelta(days=page.delivery_max_days + extra_days)
+    if first_day.month == last_day.month:
+        return f'{first_day:%b} {first_day.day}–{last_day.day}'
+    return f'{first_day:%b} {first_day.day} – {last_day:%b} {last_day.day}'
+
+
+def _unit_price(garment, promo_pct, extras, tier_pct):
+    """Price of ONE piece - the single formula used by the product page, Instant Quote,
+    Design Lab and cart:
+        (garment price x (1 - promo %) + prints + embroidery) x (1 - quantity discount %)
+    Promo is for the colour (the garment only); the quantity discount is for the whole piece.
+    Rounded like JS round2() so the browser and the cart never differ by a cent."""
+    unit = (garment * (1 - promo_pct / 100) + extras) * (1 - tier_pct / 100)
+    return Decimal(str(math.floor(unit * 100 + 0.5) / 100)).quantize(Decimal('0.01'))
 
 
 def _tier_pct(q, tiers):
@@ -2782,25 +2822,22 @@ def _tier_pct(q, tiers):
 
 
 def _dl_quote(color, qty_by_size, sides_used, emb_count, promo_pct, pricing):
-    """Price of an order, the same formula as design-lab.js:
-       piece = (size price + print price of every side with artwork) x promo x quantity tier
-               + embroidery price x number of embroidered artworks.
-    The apparel price always includes one print, so a blank design is priced with the front print.
+    """Price of an order, the same formula as design-lab.js (see _unit_price):
+       piece = (size price x promo + print price of every side with artwork
+                + embroidery price x embroidered artworks) x quantity tier.
+    No artwork = a blank garment: no print price.
     Returns (rows [(size, qty, unit)], total, each) or None when nothing is ordered."""
     sizes = {s['name']: s for s in color['sizes']}
     rows = [(name, qty) for name, qty in qty_by_size.items() if qty > 0 and name in sizes]
     q = sum(qty for _, qty in rows)
     if not q:
         return None
-    print_cost = sum(pricing['sides'][s] for s in sides_used) if sides_used else pricing['sides']['front']
+    extras = sum(pricing['sides'][s] for s in sides_used) + pricing['emb'] * emb_count
     promo = promo_pct if color['is_promo'] else 0
     pct = _tier_pct(q, pricing['tiers'])
     out, total = [], Decimal('0')
     for name, qty in rows:
-        unit = (sizes[name]['price'] + print_cost) * (1 - promo / 100) * (1 - pct / 100) + pricing['emb'] * emb_count
-        # Exactly JS round2(): Math.round(n * 100) / 100 on the same float, so the cart
-        # never differs by a cent from the price the Design Lab showed
-        unit = Decimal(str(math.floor(unit * 100 + 0.5) / 100)).quantize(Decimal('0.01'))
+        unit = _unit_price(sizes[name]['price'], promo, extras, pct)
         out.append((name, qty, unit))
         total += unit * qty
     return out, total, (total / q).quantize(Decimal('0.01'))
@@ -2914,7 +2951,13 @@ def design_lab(request):
     catalog = _dl_catalog(pricing)
     page = ProductPageSettings.load()
 
-    start = {'product': None, 'color': None, 'sizes': {}, 'design': None}
+    # rawSizes: the quantities from the link ({label: qty}); kept so they still apply when the
+    # customer picks the product in the pickers (Instant Quote -> Design Lab kept 0 pieces)
+    start = {'product': None, 'color': None, 'sizes': {}, 'design': None, 'rawSizes': {}}
+    for pair in request.GET.get('sizes', '').split(','):
+        key, _, qty = pair.partition(':')
+        if key.strip() and qty.strip().isdigit():
+            start['rawSizes'][key.strip()] = min(int(qty), DL_MAX_QTY)
     want = request.GET.get('product', '')
     uid = request.GET.get('design', '')
     cart_sizes = {}
@@ -2955,10 +2998,12 @@ def design_lab(request):
         'pricing': pricing,
         'start': start,
         'arrives': arrives,
+        'arrivesEmb': _arrives(pricing['embDays']),   # embroidery takes longer
         'sideLabels': DL_SIDE_LABELS,
         'maxImageMb': DL_MAX_IMAGE_MB,
         'urls': {
             'save': '/design-lab/save/',
+            'blank': '/cart/add-blank/',   # no artwork: buy the blank garment
             'cart': '/cart/',
             'requestColour': page.request_colour_url or '/contact_sales/',
             'requestProduct': '/contact_sales/',
@@ -3187,3 +3232,81 @@ def design_lab_save(request):
         print(f'Design Lab save {design.uid}: email not sent: {exc}')
 
     return JsonResponse({'success': True, 'uid': str(design.uid), 'cart_url': '/cart/' if cart else ''})
+
+
+# =====================================================================
+# BUY BLANK - product page "Buy blank" and the Design Lab without artwork.
+# Adds the garment (no print, no embroidery) straight to the cart.
+# =====================================================================
+@require_POST
+def add_blank_to_cart(request):
+    """POST product_id, color_id, sizes (JSON {size name or label: qty}) -> {success, cart_url}."""
+    product_id, color_id = request.POST.get('product_id', ''), request.POST.get('color_id', '')
+    if not product_id.isdigit() or not color_id.isdigit():
+        return JsonResponse({'success': False, 'error': 'Invalid data.'}, status=400)
+    product = (_design_lab_products().prefetch_related('color_photos', 'photos')
+               .filter(product_id=int(product_id)).first())
+    colors = _product_colors(product) if product else []
+    color = next((c for c in colors if c['id'] == int(color_id)), None)
+    if not color or not color['sizes']:
+        return JsonResponse({'success': False, 'error': 'This product or colour is not available any more.'}, status=400)
+
+    by_key = {}
+    for z in color['sizes']:
+        by_key[z['name'].upper()] = z['name']
+        by_key[z['label'].upper()] = z['name']
+    qty_by_size = {}
+    for key, qty in _dl_json(request, 'sizes', {}).items():
+        name = by_key.get(str(key).strip().upper())
+        try:
+            qty = int(qty)
+        except (TypeError, ValueError):
+            qty = 0
+        if name and 0 < qty <= DL_MAX_QTY:
+            qty_by_size[name] = qty
+    pricing = _dl_pricing()
+    promo_on = bool(product.promo_percent and product.promo_percent > 0)
+    quote = _dl_quote(color, qty_by_size, [], 0, float(product.promo_percent) if promo_on else 0, pricing)
+    if not quote:
+        return JsonResponse({'success': False, 'error': 'Please enter how many pieces you need in each size.'}, status=400)
+    rows, total, each = quote
+
+    if not request.session.session_key:
+        request.session.create()
+    photo = color['photos'][0][1] if color['photos'] else (f'/media/{product.blank_image}' if product.blank_image else '')
+    attr = ProductAttribute.objects.filter(id=color['attr_id']).first()
+    with transaction.atomic():
+        cart = GuestCart.objects.create(
+            session_id=request.session.session_key, product_attr=attr, front_image=photo,
+            price_of_each=each, total_price=total, design_details='Blank - no print or embroidery')
+        for size_name, qty, unit in rows:
+            GuestCartItem.objects.create(cart=cart, size=size_name, quantity=qty, unit_price=float(unit))
+    return JsonResponse({'success': True, 'cart_url': '/cart/'})
+
+
+# =====================================================================
+# INSTANT QUOTE data - loaded once when the quote popup opens, so it uses the
+# same prices as the product page and Design Lab (discount price or regular
+# price, promo colours, colour photos).
+# =====================================================================
+def quote_data(request):
+    """Only the colours the Design Lab can show (with photos or a mockup): a colour the quote
+    offered but the Design Lab didn't have made 'Add Your Design' lose the quantities."""
+    pricing = _dl_pricing()
+    products = {}
+    for p in (_design_lab_products().select_related('customize_mockup_template')
+              .prefetch_related('color_photos', 'photos')):
+        style = _dl_style(p, pricing)
+        if not style:
+            continue
+        products[p.product_id] = {
+            'promoPct': style['promoPct'],
+            'blank': f'/media/{p.blank_image}' if p.blank_image else '',
+            'colors': [{
+                'id': c['id'], 'name': c['name'], 'hex': c['hex'], 'is_promo': c['is_promo'],
+                # a real photo is shown as it is; a tinted mockup gets the colour behind it
+                'photo': '' if c['tinted'] else (c['sides'].get('front') or next(iter(c['sides'].values()), '')),
+                'sizes': [{'label': z['label'], 'name': z['name'], 'price': z['price']} for z in c['sizes']],
+            } for c in style['colors']],
+        }
+    return JsonResponse({'products': products, 'pricing': pricing})

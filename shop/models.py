@@ -135,24 +135,42 @@ def read_uploaded_html(field):
     return '\n'.join(styles + [body.group(1)])
 
 
-COLOR_FAMILIES = (
-    # value, label, swatch shown in the colour filter
-    ('black', 'Black'), ('white', 'White'), ('grey', 'Grey'), ('red', 'Red'), ('pink', 'Pink'),
-    ('orange', 'Orange'), ('yellow', 'Yellow'), ('green', 'Green'), ('blue', 'Blue'),
-    ('purple', 'Purple'), ('brown', 'Brown'), ('natural', 'Natural / Beige'), ('multi', 'Multi / Other'),
-)
-COLOR_FAMILY_SWATCH = {
-    'black': '#1D1D1B', 'white': '#FFFFFF', 'grey': '#A6A6A2', 'red': '#C8323A', 'pink': '#EDB5C4',
-    'orange': '#E07B2E', 'yellow': '#F2C94C', 'green': '#2F6B45', 'blue': '#2B5BA8', 'purple': '#6B4C9A',
-    'brown': '#7A5134', 'natural': '#E8DFCC', 'multi': 'conic-gradient(#C8323A, #F2C94C, #2F6B45, #2B5BA8, #C8323A)',
-}
+class ColorFamily(models.Model):
+    """Colour group for the shop colour filter (Red covers Cardinal Red, Dark Red...).
+    Added from the admin ("08.1 Color Families"); the first 13 come from migration 0077."""
+    name = models.CharField(max_length=60, unique=True)
+    slug = models.SlugField(max_length=60, unique=True, blank=True,
+                            help_text="Used in the filter link (?color=red). Filled in from the name when empty.")
+    swatch = ColorField(default='#CCCCCC', help_text="Colour of the round dot in the colour filter")
+    multi = models.BooleanField(default=False, help_text="Show the dot as a rainbow (for 'Multi / Other')")
+    order = models.PositiveIntegerField(default=0, help_text="Lower numbers show first in the filter")
+
+    class Meta:
+        ordering = ('order', 'name')
+        verbose_name = 'Color Family'
+        verbose_name_plural = '08.1 Color Families'
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.name)[:60]
+        super().save(*args, **kwargs)
+
+    def css(self):
+        """Background for the filter dot."""
+        if self.multi:
+            return 'conic-gradient(#C8323A, #F2C94C, #2F6B45, #2B5BA8, #C8323A)'
+        return self.swatch or '#CCCCCC'
+
+    def __str__(self):
+        return self.name
 
 
 class Color(models.Model):
     color_code = ColorField(default='' , blank=True , null=True)
     color_name = models.CharField(max_length=255 , default='' , blank=True , null=True)
     # Shade group for filters: Cardinal Red, Dark Red, Blood Red... all belong to "Red"
-    family = models.CharField(max_length=20, choices=COLOR_FAMILIES, default='', blank=True, help_text="Colour group used by the shop colour filter")
+    family = models.ForeignKey(ColorFamily, on_delete=models.SET_NULL, null=True, blank=True, related_name='colors',
+                               help_text="Colour group used by the shop colour filter (add more under 08.1 Color Families)")
     Available = models.CharField(choices=YES_OR_NO , default="Yes" , max_length=255)
     date = models.DateTimeField(auto_now_add=True)
 
@@ -245,6 +263,7 @@ class Category(models.Model):
     # All products page
     is_pinned = models.BooleanField(default=False, help_text="Show in the first row of the All products page")
     display_order = models.PositiveIntegerField(default=0, help_text="Lower numbers show first")
+    max_print_sides = models.PositiveSmallIntegerField(default=4, help_text="Most print sides a customer can pick on the product page (e.g. 4 for tees, 2 for totes)")
 
     # def save(self, *args, **kwargs):
     #     super().save(*args, **kwargs)
@@ -545,6 +564,22 @@ class ProductPhoto(models.Model):
 
     def __str__(self):
         return f'{self.product} - {self.label or "photo"}'
+
+
+class ProductFaq(models.Model):
+    """Questions & answers shown in the FAQ section of one product page."""
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='faqs')
+    question = models.CharField(max_length=300)
+    answer = models.TextField(help_text="Plain text; new lines are kept")
+    order = models.PositiveIntegerField(default=0, help_text="Lower numbers show first")
+
+    class Meta:
+        ordering = ['order', 'id']
+        verbose_name = 'FAQ'
+        verbose_name_plural = 'FAQs (shown on the product page)'
+
+    def __str__(self):
+        return self.question
 
 
 class ProductPreview(models.Model):
@@ -1387,6 +1422,9 @@ class DesignPricing(models.Model):
     left_sleeve_price = models.DecimalField(max_digits=6, decimal_places=2, default=10.00)
     right_sleeve_price = models.DecimalField(max_digits=6, decimal_places=2, default=10.00)
     embroidery_extra = models.DecimalField(max_digits=6, decimal_places=2, default=5.00)
+    # Embroidery takes longer: the delivery date moves this many days later when an order has embroidery
+    embroidery_extra_days = models.PositiveIntegerField(default=5, help_text="Extra days added to the delivery date when embroidery is chosen")
+    max_embroidery = models.PositiveIntegerField(default=10, help_text="Most embroidery locations a customer can pick on the product page")
 
 
     standard_shipping_time =models.CharField(max_length=250, default='10-15')
@@ -1492,6 +1530,12 @@ class Layout(models.Model):
         upload_to='shop/media',
         max_length=1000
     )
+    # Same "Upload HTML" option as blog posts / services: replaces the home page content
+    home_html_file = models.FileField(upload_to='shop/page_html/', blank=True, null=True, validators=[validate_html_file],
+                                      verbose_name='Home page HTML', help_text=HTML_FILE_HELP)
+
+    def uploaded_html(self):
+        return read_uploaded_html(self.home_html_file)
 
     def is_video(self):
         return os.path.splitext(self.hero_image.name)[1].lower() in (

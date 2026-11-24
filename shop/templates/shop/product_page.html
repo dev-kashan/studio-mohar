@@ -89,23 +89,46 @@
                         <span class="pp-each" id="ppEach"></span>
                         <s class="pp-reg" id="ppReg" hidden></s>
                         <span class="pp-for">each &middot; <strong id="ppTotal"></strong> for <span id="ppPieces"></span></span>
+                        <span class="pp-pill" id="ppPill" hidden></span>
                     </div>
-                    <p class="pp-includes">{{ page.includes_text }} &middot; <span class="pp-nudge" id="ppNudge"></span></p>
+                    <!-- "Includes a full-colour front print" only shows when at least one print is picked -->
+                    <p class="pp-includes"><span id="ppIncludes">{{ page.includes_text }} &middot; </span><span class="pp-nudge" id="ppNudge"></span></p>
                     <p class="pp-saving" id="ppSaving" hidden></p>
                 </div>
                 <div id="ppPriceOff">
                     <span class="pp-empty-title">Add sizes to see your price</span>
                     <p class="pp-includes" id="ppFrom"></p>
                 </div>
+                <!-- Print / embroidery add-ons (client's pricing layout): the price above is the
+                     garment only until prints or embroidery are added here -->
+                <div class="pp-addons" role="group" aria-label="Add-ons">
+                    <div class="pp-addon">
+                        <span class="pp-addon-name" id="ppPrintLabel">Print</span>
+                        <div class="pp-stepper" data-addon="print">
+                            <button type="button" data-step="-1" aria-label="One print side less">&minus;</button>
+                            <output id="ppPrint" aria-labelledby="ppPrintLabel">0</output>
+                            <button type="button" data-step="1" aria-label="One print side more">+</button>
+                        </div>
+                    </div>
+                    <div class="pp-addon">
+                        <span class="pp-addon-name" id="ppEmbLabel">Embroidery</span>
+                        <div class="pp-stepper" data-addon="emb">
+                            <button type="button" data-step="-1" aria-label="One embroidery less">&minus;</button>
+                            <output id="ppEmb" aria-labelledby="ppEmbLabel">0</output>
+                            <button type="button" data-step="1" aria-label="One embroidery more">+</button>
+                        </div>
+                    </div>
+                    <p class="pp-addon-hint" id="ppAddonHint"></p>
+                </div>
                 <div class="pp-divider"></div>
                 <div class="pp-delivery">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3f443d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h12v10H2z"/><path d="M14 9h4l4 4v3h-8z"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="18" cy="17.5" r="1.8"/></svg>
                     <div>
-                        <p><strong>Arrives {{ arrives }}</strong>{% if page.delivery_region %} in {{ page.delivery_region }}{% endif %}</p>
+                        <p><strong>Arrives <span id="ppArrives">{{ arrives }}</span></strong>{% if page.delivery_region %} in {{ page.delivery_region }}{% endif %}</p>
                         {% if page.delivery_note %}<p class="pp-muted">{{ page.delivery_note }}</p>{% endif %}
                     </div>
                 </div>
-                <a href="#" class="pp-quote-link" id="ppQuote">
+                <a href="#" class="pp-quote-link" id="ppQuote" hidden>
                     <span>{{ page.quote_link_text }}</span>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                 </a>
@@ -119,6 +142,10 @@
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                     </a>
                 </div>
+                <!-- Buy blank: straight to the cart, no design. Need help: Contact sales -->
+                <button type="button" class="pp-blank" id="ppBlank"><strong>Buy blank</strong> <span>no design</span></button>
+                <p class="pp-error" id="ppError" role="alert" hidden></p>
+                <p class="pp-help">Need help? <a href="{{ help_url }}" class="pp-link">Talk to us &rarr;</a></p>
                 {% if trust %}
                 <ul class="pp-trust" aria-label="Why order from Studio Mohar">
                     {% for t in trust %}
@@ -175,7 +202,30 @@
         </div>
         {% endif %}
     </section>
+
+    <!-- FAQ for this product (admin: product -> FAQs) -->
+    {% if faqs %}
+    <section class="pp-faq" aria-labelledby="ppFaqTitle">
+        <h2 id="ppFaqTitle">Frequently asked questions</h2>
+        {% for f in faqs %}
+        <details class="pp-faq-item">
+            <summary>{{ f.question }}</summary>
+            <div class="pp-faq-answer">{{ f.answer|linebreaks }}</div>
+        </details>
+        {% endfor %}
+    </section>
+    {% endif %}
 </main>
+
+<!-- Size chart popup (opens in the same window) -->
+{% if product.size_chart_img %}
+<div class="pp-modal" id="ppChartModal" hidden>
+    <div class="pp-modal-box" role="dialog" aria-modal="true" aria-label="Size chart">
+        <button type="button" class="pp-modal-close" data-close aria-label="Close">&times;</button>
+        <img src="{{ product.size_chart_img.url }}" alt="{{ product.product_name }} size chart" loading="lazy">
+    </div>
+</div>
+{% endif %}
 </div>
 
 {{ page_data|json_script:"ppData" }}
@@ -188,6 +238,7 @@
     var current = colors[data.startColor];
     var view = 0;
     var qty = {}; // size name -> quantity (kept when the colour changes)
+    var addons = { print: 0, emb: 0 };   // print sides and embroidery locations picked here
 
     var $ = function (id) { return document.getElementById(id); };
     function money(n) { return '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -247,10 +298,15 @@
         });
     }
 
-    // ---- Price (same formula as the Instant Quote / Design Lab) ----
+    // ---- Price (same formula as the Instant Quote / Design Lab / cart, views._unit_price) ----
+    // piece = (garment x promo + prints + embroidery) x quantity discount
+    // print = front price per side, embroidery = front price + embroidery extra per location
+    function addonCost() {
+        return addons.print * data.frontPrice + addons.emb * (data.frontPrice + data.embExtra);
+    }
     function unit(s, c, withPromo) {
-        var u = s.price + data.frontPrice;
-        return withPromo && isPromo(c) ? u * (1 - data.promoPct / 100) : u;
+        var g = withPromo && isPromo(c) ? s.price * (1 - data.promoPct / 100) : s.price;
+        return g + addonCost();
     }
     // Tiers can share a boundary (2-5 and 5-10): the bigger tier wins (same as views._tier_pct)
     function tierFor(q) {
@@ -278,7 +334,7 @@
         if (!on) {
             var lowest = Math.min.apply(null, current.sizes.map(function (s) { return unit(s, current, true); }));
             var last = data.tiers.reduce(function (a, t) { return !a || t.min > a.min ? t : a; }, null);
-            var txt = 'From ' + money(lowest) + ' each';
+            var txt = 'From ' + money(lowest) + ' each' + (addons.print || addons.emb ? '' : ' (blank)');
             if (last && last.pct > 0) txt += ' · as low as ' + money(lowest * (1 - last.pct / 100)) + ' at ' + last.min + '+';
             $('ppFrom').textContent = txt;
             $('ppBarPieces').textContent = '0 pieces';
@@ -304,10 +360,84 @@
         $('ppPieces').textContent = q + (q === 1 ? ' piece' : ' pieces');
         $('ppSaving').hidden = !isPromo(current);
         $('ppSaving').textContent = 'You save ' + money(regTotal - total) + ' with this promo colour';
+        // Discount reached = a pill; the next tier stays underneath as a nudge
+        $('ppPill').hidden = !(pct > 0);
+        $('ppPill').textContent = pct + '% off';
         var nt = nextTier(q);
-        $('ppNudge').textContent = nt ? ('Add ' + (nt.min - q) + ' more → ' + money((sub / q) * (1 - nt.pct / 100)) + ' each') : 'Best bulk price unlocked';
+        $('ppNudge').textContent = nt ? ('Add ' + (nt.min - q) + ' more for ' + nt.pct + '% off') : 'Best bulk price unlocked';
+        $('ppIncludes').hidden = addons.print < 1;
         $('ppBarPieces').textContent = q + (q === 1 ? ' piece' : ' pieces');
         $('ppBarTotal').textContent = money(total);
+    }
+
+    // ---- Print / embroidery add-ons ----
+    function renderAddons() {
+        $('ppPrint').textContent = addons.print;
+        $('ppEmb').textContent = addons.emb;
+        document.querySelectorAll('.pp-stepper').forEach(function (box) {
+            var key = box.dataset.addon, max = key === 'print' ? data.maxPrint : data.maxEmb;
+            box.querySelector('[data-step="-1"]').disabled = addons[key] <= 0;
+            box.querySelector('[data-step="1"]').disabled = addons[key] >= max;
+        });
+        var hint = [];
+        if (addons.print) hint.push(addons.print + ' print side' + (addons.print > 1 ? 's' : '') + ' (+' + money(addons.print * data.frontPrice) + ')');
+        if (addons.emb) hint.push(addons.emb + ' embroidery (+' + money(addons.emb * (data.frontPrice + data.embExtra)) + ')');
+        $('ppAddonHint').textContent = hint.length ? 'Per piece: ' + hint.join(' · ') : 'Up to ' + data.maxPrint + ' print sides and ' + data.maxEmb + ' embroideries.';
+        // Embroidery takes longer: later delivery date
+        $('ppArrives').textContent = addons.emb ? data.arrivesEmb : data.arrives;
+    }
+    document.querySelectorAll('.pp-stepper button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var key = b.closest('.pp-stepper').dataset.addon, max = key === 'print' ? data.maxPrint : data.maxEmb;
+            addons[key] = Math.max(0, Math.min(max, addons[key] + parseInt(b.dataset.step, 10)));
+            renderAddons(); renderPrice();
+        });
+    });
+
+    // ---- Buy blank: the garment only, straight to the cart ----
+    function getCookie(name) {
+        var m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+        return m ? decodeURIComponent(m.pop()) : '';
+    }
+    function showError(msg) { $('ppError').textContent = msg; $('ppError').hidden = !msg; }
+    $('ppBlank').addEventListener('click', function () {
+        var btn = this, sizes = {};
+        current.sizes.forEach(function (s) { if (qty[s.name] > 0) sizes[s.name] = qty[s.name]; });
+        if (!Object.keys(sizes).length) {
+            showError('Please enter how many pieces you need in each size.');
+            var first = document.querySelector('#ppSizes input');
+            if (first) first.focus();
+            return;
+        }
+        showError('');
+        btn.disabled = true;
+        var fd = new FormData();
+        fd.append('product_id', data.productId);
+        fd.append('color_id', current.id);
+        fd.append('sizes', JSON.stringify(sizes));
+        fetch(data.blankUrl, { method: 'POST', body: fd, credentials: 'same-origin',
+                               headers: { 'X-CSRFToken': getCookie('csrftoken'), 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (r) {
+                if (r.success) { window.location.href = r.cart_url || data.cartUrl; return; }
+                btn.disabled = false; showError(r.error || 'Something went wrong. Please try again.');
+            })
+            .catch(function () { btn.disabled = false; showError('Could not add to cart - please check your connection and try again.'); });
+    });
+
+    // ---- Size chart popup (same window) ----
+    var modal = $('ppChartModal'), lastFocus = null;
+    function closeChart() { if (!modal || modal.hidden) return; modal.hidden = true; document.body.style.overflow = ''; if (lastFocus) lastFocus.focus(); }
+    if (modal) {
+        document.querySelectorAll('.pp-chart-link').forEach(function (a) {
+            a.addEventListener('click', function (e) {
+                e.preventDefault(); e.stopImmediatePropagation();
+                lastFocus = a; modal.hidden = false; document.body.style.overflow = 'hidden';
+                modal.querySelector('[data-close]').focus();
+            });
+        });
+        modal.addEventListener('click', function (e) { if (e.target === modal || e.target.hasAttribute('data-close')) closeChart(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeChart(); });
     }
 
     // ---- Colour swatches ----
@@ -361,7 +491,8 @@
         a.addEventListener('click', function () { if ($('tab-' + a.dataset.tab)) openTab(a.dataset.tab); });
     });
 
-    renderGallery(); renderSizes(); renderPrice();
+    data.arrives = $('ppArrives').textContent;
+    renderGallery(); renderSizes(); renderAddons(); renderPrice();
 })();
 </script>
 {% endblock body %}

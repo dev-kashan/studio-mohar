@@ -365,6 +365,8 @@
     <!-- Top Banner -->
 
 
+<!-- Hero (title, subtitle, first image): not shown with an uploaded HTML file, which has its own -->
+{% if not page_html %}
 <section class="foil-hero-section">
     <div class="container">
         <div class="text-center">
@@ -382,6 +384,7 @@
         </div>
     </div>
 </section>
+{% endif %}
 
 <!-- Pricing Section -->
 <!-- <section class="foil-pricing-section">
@@ -638,7 +641,8 @@
         </div>
     </section> -->
 
-    <!-- Specialty Printing Section -->
+    <!-- Specialty Printing Section ("Other services": not shown with an uploaded HTML file) -->
+    {% if not page_html %}
     <section class="foil-specialty-section">
         <div class="container">
             <div class="text-center mb-5">
@@ -689,6 +693,7 @@
             </div>
         </div>
     </section>
+    {% endif %}
 
    
     <script>

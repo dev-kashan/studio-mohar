@@ -963,7 +963,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     <div class="smh-panel smh-panel-shop" id="smhShopPanel">
                         <div class="smh-cols">
                             <div>
-                                <span class="smh-eyebrow">By occasion</span>
+                                <span class="smh-eyebrow">By category</span>
                                 <ul class="smh-list">
                                     {% for occasion in shop_menu_occasions %}
                                     <li><a href="/shop/{{ occasion.slug }}/">{{ occasion.name }}</a></li>
@@ -975,7 +975,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                                 <span class="smh-eyebrow">Shop</span>
                                 <ul class="smh-list">
                                     <li><a href="/shop/designs/?best=1">Best sellers</a></li>
-                                    <li><a href="/shop/designs/?sort=new">New this week</a></li>
+                                    <li><a href="/shop/designs/?sort=new">Shop latest</a></li>
                                     <li><a href="/shop/designs/?personalizable=1">Personalized designs</a></li>
                                     <li><a href="/shop/designs/" class="smh-more">See all designs &rarr;</a></li>
                                 </ul>
@@ -1129,7 +1129,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           {% if shop_settings.menu_promo_title %}
           <a href="{{ shop_settings.menu_promo_url|default:'/shop/' }}" class="smh-m-drop" style="--promo:{{ shop_settings.menu_promo_color }}">{{ shop_settings.menu_promo_eyebrow|default:shop_settings.menu_promo_title }} <span>&rarr;</span></a>
           {% endif %}
-          <span class="smh-m-label">By occasion</span>
+          <span class="smh-m-label">By category</span>
           <ul>
             {% for occasion in shop_menu_occasions %}
             <li><a href="/shop/{{ occasion.slug }}/">{{ occasion.name }}</a></li>
@@ -1279,11 +1279,59 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         handleProductChange();
     }
 
+    // Instant Quote prices from /quote-data/ (loaded once when the popup opens): the same
+    // garment price (discount price, else regular price), promo colours and colour photos
+    // as the product page and the Design Lab. Without it the old data-attributes are used.
+    let quoteData = null;
+    let quoteDataLoading = null;
+    function loadQuoteData() {
+        if (quoteData || quoteDataLoading) return quoteDataLoading || Promise.resolve(quoteData);
+        quoteDataLoading = fetch('/quote-data/', { credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) { quoteData = d; return d; })
+            .catch(function () { return null; });
+        return quoteDataLoading;
+    }
+    function quoteProduct(id) {
+        return quoteData && quoteData.products ? quoteData.products[id] : null;
+    }
+    // Picture: the colour's real front photo; without one, the blank image tinted with the colour
+    function setQuoteImage(colorCode) {
+        const img = document.getElementById('mai_product_img');
+        if (!img) return;
+        const attr = currentProductAttributes.find(a => a.color_code === colorCode);
+        if (attr && attr.photo) {
+            img.src = attr.photo;
+            img.style.backgroundColor = 'transparent';
+        } else {
+            const opt = document.getElementById('productSelect').selectedOptions[0];
+            const p = opt ? quoteProduct(opt.value) : null;
+            const blank = (p && p.blank) || (opt && opt.dataset.image);
+            if (blank && img.getAttribute('src') !== blank) img.src = blank;
+            img.style.backgroundColor = colorCode;
+        }
+    }
+
     // Handle product change
     function handleProductChange() {
         const productSelect = document.getElementById('productSelect');
         const selectedOption = productSelect.options[productSelect.selectedIndex];
-        
+        const qp = selectedOption ? quoteProduct(selectedOption.value) : null;
+
+        if (qp) {
+            currentProductAttributes = [];
+            qp.colors.forEach(function (c) {
+                c.sizes.forEach(function (z) {
+                    currentProductAttributes.push({
+                        color_name: c.name, color_code: c.hex, color_id: String(c.id), size: z.label,
+                        price: z.price, is_promo: c.is_promo, promo: c.is_promo ? qp.promoPct : 0, photo: c.photo
+                    });
+                });
+            });
+            generateColorGrid();
+            return;
+        }
+
         // Parse product attributes
         try {
             // A variant with an empty discount price renders as Python `None`, which is
@@ -1304,10 +1352,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         if (imageUrl) {
             document.getElementById('mai_product_img').src = imageUrl;
         }
-
-        console.log(currentProductAttributes);
-        currentProductAttributes.forEach(a => console.log(a.color_code, a.color_name));
-        
 
         // Generate color grid
         generateColorGrid();
@@ -1334,13 +1378,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 });
             }
         });
-        console.log('uniqueColors', uniqueColors, colorMap);
-        
-
         // Create color options
         uniqueColors.forEach((color, index) => {
-            console.log('okkk');
-            
             const colorOption = document.createElement('div');
             colorOption.className = 'quote-color-option';
             colorOption.style.backgroundColor = color.code;
@@ -1349,19 +1388,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             colorOption.dataset.colorCode = color.code;
 
             if (index === 0) {
-                console.log('0000');
-                
                 colorOption.classList.add('selected');
                 selectedColor = color.code;
                 selectedColorName = color.name;
                 $("#mai_product_img").css('background-color', color.code);
+                setQuoteImage(color.code);
                 updateAvailableSizes();
             }
 
             colorOption.onclick = () => selectColor(colorOption, color.code, color.name);
             colorGrid.appendChild(colorOption);
-            console.log('competed');
-            
         });
     }
 
@@ -1370,9 +1406,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         document.querySelectorAll('.quote-color-option').forEach(el => el.classList.remove('selected'));
         element.classList.add('selected');
         $("#mai_product_img").css('background-color', colorCode);
-        
+
         selectedColor = colorCode;
         selectedColorName = colorName;
+        setQuoteImage(colorCode);
         
         // Update available sizes for this color
         updateAvailableSizes();
@@ -1387,14 +1424,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             attr => attr.color_code === selectedColor
         );
 
-        console.log('Updating sizes for color:', selectedColor);
-
         // Create a map of available sizes for this color
         const availableSizes = new Map();
         colorAttributes.forEach(attr => {
-            console.log('attr.size', attr.size);
-            
-            availableSizes.set(attr.size, attr.price);
+            // garment price after the promo of a promo colour
+            availableSizes.set(attr.size, parseFloat(attr.price) * (1 - (attr.promo || 0) / 100));
         });
 
         // Update each size item
@@ -1429,7 +1463,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         const attribute = currentProductAttributes.find(
             attr => attr.color_code === colorCode && attr.size === size
         );
-        return attribute ? parseFloat(attribute.price) : 0;
+        // Promo is for the colour (garment only), same as the product page and Design Lab
+        return attribute ? parseFloat(attribute.price) * (1 - (attribute.promo || 0) / 100) : 0;
     }
 
     // Get total quantity
@@ -1452,8 +1487,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         const productName = productSelect.options[productSelect.selectedIndex].text;
         
         const totalQuantity = getTotalQuantity();
-        console.log('okkkk', totalQuantity);
-        
 
         if (totalQuantity === 0) {
             showToast('Please select at least one quantity.', 'error');
@@ -1528,8 +1561,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         const discountAmount = subtotal * (applicableDiscount / 100);
         const total = subtotal - discountAmount;
         const averagePricePerShirt = total / totalQuantity;
-        console.log('totla', total, discountAmount, averagePricePerShirt);
-        
 
         // Store quote data
         currentQuoteData = {
@@ -1675,6 +1706,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         document.getElementById('quotePopupOverlay').style.display = 'block';
         document.body.style.overflow = 'hidden';
         initializePopup();
+        // First time: prices from /quote-data/, then draw the colours again with them
+        if (!quoteData) loadQuoteData().then(function (d) { if (d) initializePopup(); });
     }
 
     // Instant Quote product picker: 1) a category dropdown (T-Shirts, Hoodies...),
@@ -1751,6 +1784,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     // Open the Instant Quote already filled in (used by the product page):
     // product id, colour hex and {size label: quantity}, e.g. {S: 5, M: 2}
     function openQuoteFor(productId, colorCode, quantities) {
+        if (!quoteData) {
+            document.getElementById('quotePopupOverlay').style.display = 'block';
+            loadQuoteData().then(function () { openQuoteFor(productId, colorCode, quantities); });
+            return;
+        }
         openQuotePopup();
         var select = document.getElementById('productSelect');
         if (select && [].some.call(select.options, function (o) { return o.value == productId; })) {
