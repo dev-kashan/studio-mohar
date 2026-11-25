@@ -2406,6 +2406,11 @@ input[type=number] {
 }
 .smh-link.is-strong { font-weight: 600; }
 .smh-link:hover, .smh-item.is-open > .smh-link { color: var(--sm-green); }
+/* Header shield: some old page templates (e.g. cart.html) style every <button>
+   (grey #555 hover, white text, 24px line-height). Keep the header looking the
+   same on every page. */
+.smh-nav { line-height: 1.6; }
+.smh-link:hover, .smh-link:focus, .smh-item.is-open > .smh-link { background-color: transparent; }
 .smh-link:focus-visible, .smh-icon-btn:focus-visible, .smh-cta:focus-visible {
     outline: 2px solid var(--sm-green);
     outline-offset: 2px;
@@ -2541,6 +2546,7 @@ input[type=number] {
 .smh-panel-search { left: auto; right: 0; width: 340px; padding: 12px; flex-direction: row; gap: 8px; }
 .smh-panel-search input { flex: 1; min-width: 0; height: 44px; border: 1px solid var(--sm-field); border-radius: 8px; padding: 0 12px; font: inherit; }
 .smh-panel-search button { height: 44px; border: 0; border-radius: 8px; background: var(--sm-green); color: #FFFFFF; padding: 0 16px; font: inherit; font-weight: 600; }
+.smh-panel-search button:hover, .smh-panel-search button:focus { background-color: var(--sm-green); } /* header shield (see .smh-nav) */
 .smh-cart-count {
     position: absolute;
     top: 4px;
@@ -2615,6 +2621,10 @@ input[type=number] {
 .smh-mobile .mobile-menu-overlay { display: flex; flex-direction: column; background: #FFFFFF; }
 .smh-mobile .mobile-menu-header { padding: 8px 8px 8px 16px !important; border-bottom: 1px solid var(--sm-line); }
 .smh-mobile .close-btn { width: 44px; height: 44px; font-size: 24px; font-weight: 400; }
+/* Header shield (mobile): same reason as .smh-nav - old page CSS must not
+   turn the close button white or squash the +/- line height. */
+.smh-mobile { line-height: 1.6; }
+.smh-mobile .close-btn { color: #000000; font-family: var(--sm-sans); line-height: 1.6; background-color: transparent; }
 .smh-mobile ul.mobile-nav-links { flex: 1; height: auto; overflow: auto; padding: 0; margin: 0; }
 .smh-mobile .mobile-nav-links > li { margin: 0; padding: 0; border-bottom: 1px solid var(--sm-line); }
 .smh-mobile .mobile-nav-links > li > a,
@@ -2633,7 +2643,7 @@ input[type=number] {
     text-decoration: none;
 }
 .smh-mobile .mobile-dropdown > .dropdown-toggle { font-weight: 600; }
-.smh-mobile .mobile-dropdown > .dropdown-toggle::after { content: '+'; border: 0; margin: 0; font-weight: 400; font-size: 20px; vertical-align: 0; }
+.smh-mobile .mobile-dropdown > .dropdown-toggle::after { content: '+'; border: 0; margin: 0; font-weight: 400; font-size: 20px; vertical-align: 0; width: auto; height: auto; } /* width/height: the old bootstrap.css on cart sets them to 0 */
 .smh-mobile .mobile-dropdown > .dropdown-toggle.active::after { content: '\2212'; }
 .smh-mobile .dropdown-content { background: var(--sm-bg); padding: 4px 16px 16px; }
 .smh-mobile .dropdown-content .smh-m-label {
