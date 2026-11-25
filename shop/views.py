@@ -296,44 +296,8 @@ def contact_sales(request):
             file=image,
             quantity=quantity,
         )
-
-        # Email context
-        context = {
-            'name': name,
-            'email': email,
-            'phone': phone,
-            'compony_name': compony_name,
-            'product': product,
-            'quantity': quantity,
-            'message': message_text,
-            'primary_color': '#7E9479',
-        }
-
-        # Render HTML email template
-        html_content = render_to_string('shop/emails/contact_sales_email.html', context)
-        subject_user = "Sales Contact Confirmation"
-        subject_admin = f"New Sales Contact Submission from {name}"
-
-        # Send email to user
-        email_user = EmailMultiAlternatives(
-            subject=subject_user,
-            body="Thank you for contacting us regarding a product.",
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[email]
-        )
-        email_user.attach_alternative(html_content, "text/html")
-        email_user.send()
-
-        # Send email to admin(s)
-        admin_emails = settings.SALES_EMAILS
-        email_admin = EmailMultiAlternatives(
-            subject=subject_admin,
-            body=f"New sales contact submission from {name}.",
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=admin_emails
-        )
-        email_admin.attach_alternative(html_content, "text/html")
-        email_admin.send()
+        # No emails are sent from this form any more - the submission is
+        # only saved and can be read in the admin panel (Contact Sales).
 
         messages.success(request, "Your Details have been Successfully Submitted. Thank You!")
         return redirect("/")
@@ -445,42 +409,8 @@ def contact_support(request):
             file=image,
             # quantity=quantity,
         )
-
-        # Prepare email context
-        context = {
-            'name': name,
-            'email': email,
-            'phone': phone,
-            'compony_name': compony_name,
-            'message': message_text,
-            # 'quantity': quantity,
-            'primary_color': '#7E9479',
-        }
-
-        # Render HTML email template
-        html_content = render_to_string('shop/emails/contact_support_email.html', context)
-        subject = "Contact Support Confirmation"
-
-        # Send to user
-        email_user = EmailMultiAlternatives(
-            subject=subject,
-            body="Thank you for contacting us.",
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[email]
-        )
-        email_user.attach_alternative(html_content, "text/html")
-        email_user.send()
-
-        # Send to admin
-        admin_email = settings.SUPPORT_EMAILS  # or a separate admin email
-        email_admin = EmailMultiAlternatives(
-            subject=f"New Contact Support Submission from {name}",
-            body=f"New contact support submission from {name}.",
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=admin_email
-        )
-        email_admin.attach_alternative(html_content, "text/html")
-        email_admin.send()
+        # No emails are sent from this form any more - the submission is
+        # only saved and can be read in the admin panel (Contact Support).
 
         messages.success(request, "Your Details have been Successfully Submitted. Thank You!")
         return redirect("/")
