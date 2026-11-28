@@ -137,6 +137,23 @@ DATABASES = {
     }
 }
 
+# Live (cPanel): MySQL when DB_NAME is set in .env. Local / PythonAnywhere keep SQLite above.
+if os.getenv('DB_NAME'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': os.getenv('DB_NAME'),
+            'USER': os.getenv('DB_USER', ''),
+            'PASSWORD': os.getenv('DB_PASSWORD', ''),
+            'HOST': os.getenv('DB_HOST', '127.0.0.1'),
+            'PORT': os.getenv('DB_PORT', '3306'),
+            'OPTIONS': {
+                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+                'charset': 'utf8mb4',
+            },
+        }
+    }
+
 # DATABASES = {  
 #     'default': {  
 #         'ENGINE': 'django.db.backends.mysql',  
@@ -200,7 +217,8 @@ OUT_OF_CITY_DELIVERY_CHARGES = 250
 
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR , 'media')
+# Live (cPanel) keeps uploads in public_html/media: set MEDIA_ROOT in .env there
+MEDIA_ROOT = os.getenv('MEDIA_ROOT') or os.path.join(BASE_DIR , 'media')
 
 MESSAGE_TAGS = {
     messages.ERROR: 'danger',
@@ -214,8 +232,10 @@ STATICFILES_DIRS = [
 ]
 
 ADMIN_LINK = 'admin/'
-# STATIC_URL = '/static/'
-# STATIC_ROOT = os.path.join(BASE_DIR, 'static')
+# Live (cPanel): Apache serves public_html/static, so set STATIC_ROOT there in .env and run
+# "manage.py collectstatic" after each deploy. Not set = no collectstatic (local / PythonAnywhere).
+if os.getenv('STATIC_ROOT'):
+    STATIC_ROOT = os.getenv('STATIC_ROOT')
 
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
