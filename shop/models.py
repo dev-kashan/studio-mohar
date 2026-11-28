@@ -251,6 +251,10 @@ class Category(models.Model):
         upload_to="shop/images", default="shop/images/noperview.jpg", blank=True, null=True)
     landscape_image = models.ImageField(
         upload_to="shop/images", default="shop/images/noperview.jpg", blank=True, null=True)
+    # All products page: second picture shown when the mouse is over the card
+    hover_image = models.ImageField(
+        upload_to="shop/images", blank=True, null=True, verbose_name="Hover image",
+        help_text="Optional: shown instead of the card image when the mouse is over the card on the All products page.")
     pub_date = models.DateField(auto_now_add=True ,  blank=True, null=True)
     active = models.BooleanField(default=False)
 

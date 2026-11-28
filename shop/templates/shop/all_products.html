@@ -19,9 +19,10 @@
     <div class="pl-cat-grid">
         {% include 'shop/partials/inspo_card.html' %}
         {% for cat in categories %}
-        <a href="{{ cat.get_absolute_url }}" class="pl-cat-card">
+        <a href="{{ cat.get_absolute_url }}" class="pl-cat-card{% if cat.hover_url %} has-hover{% endif %}">
             <span class="pl-cat-media">
                 {% if cat.card_image %}<img src="{{ cat.card_image }}" alt="" loading="lazy">{% endif %}
+                {% if cat.hover_url %}<img src="{{ cat.hover_url }}" alt="" class="pl-hover-img" loading="lazy">{% endif %}
             </span>
             <span class="pl-cat-body">
                 <span class="pl-cat-name">{{ cat.category_name }}</span>

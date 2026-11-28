@@ -3491,6 +3491,23 @@ html, body { overflow-x: clip; }
     .pl-cat-card, .pl-cat-media img, .pl-style-media img { transition: none; }
 }
 
+/* Hover image (All products: Category "Hover image"; styles page: the style's printed image).
+   Cross-fade on mouse-over; touch screens (no hover) keep the normal picture. */
+.pl-cat-media, .pl-style-media { position: relative; }
+.pl-hover-img { position: absolute; inset: 0; margin: auto; opacity: 0; pointer-events: none; }
+.pl-cat-media img, .pl-style-media img { transition: transform .45s ease, opacity .35s ease; }
+@media (hover: hover) {
+    .has-hover:hover .pl-hover-img,
+    .has-hover:focus-visible .pl-hover-img { opacity: 1; }
+    .has-hover:hover .pl-cat-media img:not(.pl-hover-img),
+    .has-hover:hover .pl-style-media img:not(.pl-hover-img),
+    .has-hover:focus-visible .pl-cat-media img:not(.pl-hover-img),
+    .has-hover:focus-visible .pl-style-media img:not(.pl-hover-img) { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pl-cat-media img, .pl-style-media img { transition: none; }
+}
+
 
 /* Homepage "Our Products": first 3 products + a "See all" card, same size, no scrollbar */
 .home-products-row { margin-left: 0; margin-right: 0; }

@@ -524,8 +524,10 @@ class CategoryAdmin(admin.ModelAdmin):
             "fields": (('category_name', 'active'),
                        ('slug', 'display_order', 'is_pinned'),
                        ('max_print_sides',),
-                       ('Category_image', 'cate_image')),
-            "description": "The image is the card on the All products page. URL: /<slug>/ shows every live style of this category.",
+                       ('Category_image', 'cate_image'),
+                       ('hover_image',)),
+            "description": "The image is the card on the All products page (Hover image: shown when the mouse is over it). "
+                           "URL: /<slug>/ shows every live style of this category.",
         }),
         ("Styles page", {
             "fields": ('page_title', 'page_description'),

@@ -2515,9 +2515,22 @@ def all_products(request):
                   .order_by('product__display_order', 'order').first())
             if pc:
                 cat.card_image = pc.front_image.url
+        # Hover image (admin: Category -> Hover image), shown when the mouse is over the card
+        cat.hover_url = _image_url(cat.hover_image)
         categories.append(cat)
     return render(request, 'shop/all_products.html', {'page': settings_, 'categories': categories,
                                                       'inspo_on_page': True})   # base.html: no 2nd inspo popup
+
+
+def _image_url(field):
+    """URL of an uploaded image, or '' when it is empty or the file is missing
+    (so a card never shows a broken picture)."""
+    try:
+        if field and field.name and field.storage.exists(field.name):
+            return field.url
+    except (ValueError, OSError):
+        pass
+    return ''
 
 
 def category_styles(request, cat_slug):
@@ -2544,6 +2557,8 @@ def category_styles(request, cat_slug):
             'url': p.get_absolute_url() + (f'?color={first["id"]}' if family and first else ''),
             'photo': first['photos'][0][1] if first and first['photos'] else '',
             'hex': first['hex'] if first else '#ffffff',
+            # Hover: the style's printed image (admin: Product -> Printed image), like the home page
+            'hover': _image_url(p.printed_image),
             'fabric': p.fabric_composition or strip_tags(p.short_desc or '')[:90],
             'swatches': colors[:5],
             'more': max(0, len(colors) - 5),
