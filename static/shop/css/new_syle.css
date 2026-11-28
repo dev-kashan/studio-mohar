@@ -4184,19 +4184,28 @@ html, body { overflow-x: clip; }
    CLIENT UPDATE (Errors/Changes list) - 2026-11-28
    ===================================================================== */
 
-/* ---- Size quantity: - / + buttons under each size box (product page + Design Lab) ---- */
-.sm-qty-steps { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid #cfd4cc; border-radius: 8px; overflow: hidden; background: #ffffff; }
-.sm-qty-steps button {
-    height: 30px; min-width: 0; padding: 0; border: 0; background: transparent;
-    font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1; color: #5a7355; cursor: pointer;
-    transition: background-color .15s ease;
+/* ---- Size quantity: small up / down arrows inside each size box (product page + Design Lab) ---- */
+.sm-qty { position: relative; }
+.sm-qty > input { padding: 0 18px 0 4px !important; }   /* room for the arrows on the right */
+.sm-qty-arrows {
+    position: absolute; top: 3px; bottom: 3px; right: 3px; width: 16px;
+    display: flex; flex-direction: column; gap: 1px;
 }
-.sm-qty-steps button + button { border-left: 1.5px solid #cfd4cc; }
-.sm-qty-steps button:hover:not(:disabled) { background: #eef2ec; }
-.sm-qty-steps button:active:not(:disabled) { background: #dfe7dc; }
-.sm-qty-steps button:disabled { color: #b8bdb5; cursor: not-allowed; }
-.sm-qty-steps button:focus-visible { outline: 2px solid #5a7355; outline-offset: -2px; }
-@media (hover: none) { .sm-qty-steps button { height: 36px; } }   /* bigger tap targets on phones */
+.sm-qty-arrows button {
+    flex: 1; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: transparent;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    color: #5a7355; transition: background-color .15s ease;
+}
+/* chevron drawn with borders: up for +1, down for -1 */
+.sm-qty-arrows button::before {
+    content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 2px 2px 0 0;
+    transform: translateY(2px) rotate(-45deg);
+}
+.sm-qty-arrows button[data-d="-1"]::before { transform: translateY(-2px) rotate(135deg); }
+.sm-qty-arrows button:hover:not(:disabled) { background: #eef2ec; }
+.sm-qty-arrows button:active:not(:disabled) { background: #dfe7dc; }
+.sm-qty-arrows button:disabled { color: #c4c8c1; cursor: default; }
+.sm-qty-arrows button:focus-visible { outline: 2px solid #5a7355; outline-offset: -1px; }
 
 /* ---- Product page: "Add 4 more for 10% off" right under the sizes ---- */
 .pp-size-nudge { margin: 2px 0 0; font-size: 14px; line-height: 1.4; }

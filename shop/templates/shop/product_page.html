@@ -284,9 +284,9 @@
             var id = 'pp-qty-' + s.label.replace(/\W/g, '');
             var cell = document.createElement('div');
             cell.className = 'pp-size';
-            // Quantity box with - / + buttons under it (client: "sizes should have +-")
-            cell.innerHTML = '<label></label><input type="text" inputmode="numeric" placeholder="0" autocomplete="off">' +
-                '<div class="sm-qty-steps"><button type="button" data-d="-1">&minus;</button><button type="button" data-d="1">+</button></div>';
+            // Quantity box with small up / down arrows inside it (client: "sizes should have up down arrow")
+            cell.innerHTML = '<label></label><div class="sm-qty"><input type="text" inputmode="numeric" placeholder="0" autocomplete="off">' +
+                '<span class="sm-qty-arrows"><button type="button" data-d="1"></button><button type="button" data-d="-1"></button></span></div>';
             var label = cell.querySelector('label'), input = cell.querySelector('input');
             var minus = cell.querySelector('[data-d="-1"]'), plus = cell.querySelector('[data-d="1"]');
             minus.setAttribute('aria-label', 'One less ' + s.label);
