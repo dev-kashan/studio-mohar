@@ -59,6 +59,9 @@ def category_context(request):
     context['shop_menu_occasions'] = Occasion.objects.filter(live=True, show_in_menu=True)
     # All products page URL (custom URL from the admin, or /all_products/)
     context['all_products_url'] = ProductPageSettings.load().all_products_url()
+    # Upload inspo popup on every page (opened by "#upload-inspo" links). Passed as the method
+    # itself, so the settings are only read when base.html actually draws the popup.
+    context['inspo_settings'] = ProductPageSettings.load
 
     # Instant Quote: size boxes follow the admin Size order (short labels like the grid: Small -> S)
     from .templatetags.size_filters import clean_sizes

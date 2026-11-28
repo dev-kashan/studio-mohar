@@ -80,12 +80,17 @@
         show(overlay, true);
         document.body.style.overflow = 'hidden';
         setTimeout(function () { desc.focus(); }, 50);
+        if (window.smPopupUrl) window.smPopupUrl('upload-inspo', true);    // URL shows #upload-inspo
     }
     function close() {
         show(overlay, false);
         document.body.style.overflow = '';
         if (lastFocus) lastFocus.focus();
+        if (window.smPopupUrl) window.smPopupUrl('upload-inspo', false);
     }
+    // Links to "#upload-inspo" (any page, admin buttons too) open this popup straight away;
+    // the customer adds the image inside it (browsers only open the file picker on a click)
+    window.openInspoPopup = function () { if (overlay.hidden) open(); };
     function pick(thenOpen) { openAfterPick = thenOpen; fileInput.value = ''; fileInput.click(); }
 
     document.querySelectorAll('[data-inspo-open]').forEach(function (b) {

@@ -4245,15 +4245,3 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
     .sm-added, .sm-added.is-open { transition: none; transform: none; }
 }
-
-/* ---- /instant-quote/ page: the header's quote calculator shown inline ---- */
-.iq-page { max-width: 720px; margin: 0 auto; padding: 48px 20px 72px; box-sizing: border-box; font-family: 'Manrope', system-ui, sans-serif; }
-.iq-head { text-align: center; margin-bottom: 28px; }
-.iq-kicker { margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #5a7355; }
-.iq-head h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 40px); font-weight: 800; color: #1c1f1b; line-height: 1.15; }
-.iq-sub { margin: 0 auto; max-width: 560px; font-size: 16px; line-height: 1.55; color: #4b5049; }
-.iq-slot .quote-popup-container.is-inline {
-    position: static; transform: none; width: 100%; max-width: none; max-height: none; overflow: visible;
-    border: 1px solid #e3e6e1; border-radius: 16px; box-shadow: 0 10px 32px rgba(28, 31, 27, .08);
-}
-.iq-slot .quote-popup-container.is-inline .quote-popup-close { display: none; }

@@ -1029,7 +1029,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     </div>
                 </li>
 
-                <li class="smh-item"><a href="#" class="smh-link quote-trigger-btn" onclick="openQuotePopup()">Instant quote</a></li>
+                <li class="smh-item"><a href="#instant-quote" class="smh-link quote-trigger-btn" onclick="openQuotePopup(); return false;">Instant quote</a></li>
 
                 <!-- Learn (services, get apparel for, support, about) -->
                 <li class="smh-item smh-has-panel">
@@ -1166,7 +1166,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </div>
       </li>
 
-      <li><a href="#" onclick="openQuotePopup(); return false;">Instant quote</a></li>
+      <li><a href="#instant-quote" onclick="openQuotePopup(); return false;">Instant quote</a></li>
 
       <!-- Learn -->
       <li class="mobile-dropdown">
@@ -1708,6 +1708,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         initializePopup();
         // First time: prices from /quote-data/, then draw the colours again with them
         if (!quoteData) loadQuoteData().then(function (d) { if (d) initializePopup(); });
+        if (window.smPopupUrl) window.smPopupUrl('instant-quote', true);   // URL shows #instant-quote
     }
 
     // Instant Quote product picker: 1) a category dropdown (T-Shirts, Hoodies...),
@@ -1816,6 +1817,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     function closeQuotePopup() {
         document.getElementById('quotePopupOverlay').style.display = 'none';
         document.body.style.overflow = 'auto';
+        if (window.smPopupUrl) window.smPopupUrl('instant-quote', false);  // #instant-quote leaves the URL
     }
 
     // Select delivery option
@@ -1909,7 +1911,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     <h5>Resources</h5>
                     <ul class="footer-links-right">
                         <li><a href="/our_story/">About Us</a></li>
-                        <li><a href="/instant-quote/">Instant Quote</a></li>
+                        <li><a href="#instant-quote">Instant Quote</a></li>
                         <li><a href="/blog/">Blog</a></li>
                         <li><a href="/contact_sales/">Contact Sales</a></li>
                         <li><a href="/contact_support/">Contact Support</a></li>
@@ -2527,6 +2529,55 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
     </script>
+
+<!-- Upload inspo popup on every page, so "#upload-inspo" links work anywhere
+     (All products / category pages already have it: they set inspo_on_page) -->
+{% if not inspo_on_page %}{% with page=inspo_settings %}{% include 'shop/partials/inspo_modal.html' %}{% endwith %}{% endif %}
+
+<script>
+/* ===== POPUP LINKS =====
+   A link to "#instant-quote" or "#upload-inspo" opens that popup instead of a page.
+   Works anywhere: menus, buttons and text typed in the admin, other pages
+   (e.g. "/t-shirts/#instant-quote" opens the T-shirts page with the popup open).
+   While a popup is open the address bar shows its link, so it can be copied. */
+(function () {
+    var OPEN = {
+        'instant-quote': function () { if (typeof openQuotePopup === 'function') openQuotePopup(); },
+        'upload-inspo': function () { if (typeof window.openInspoPopup === 'function') window.openInspoPopup(); }
+    };
+    // Called by the popups when they open / close: add or remove "#name" in the address bar
+    window.smPopupUrl = function (name, on) {
+        if (!window.history.replaceState) return;
+        var url = window.location.pathname + window.location.search;
+        if (on && window.location.hash !== '#' + name) history.replaceState(null, '', url + '#' + name);
+        if (!on && window.location.hash === '#' + name) history.replaceState(null, '', url);
+    };
+    function popupOf(href) {
+        var m = /#([\w-]+)$/.exec(href || '');
+        return m && OPEN[m[1]] ? m[1] : null;
+    }
+    // Same-page links: open the popup without jumping to the top
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || !e.target.closest) return;
+        var a = e.target.closest('a[href*="#"]');
+        var name = a && popupOf(a.getAttribute('href'));
+        if (!name) return;
+        var u = new URL(a.href, window.location.href);
+        if (u.origin === window.location.origin && u.pathname === window.location.pathname) {
+            e.preventDefault();
+            OPEN[name]();
+        }
+    });
+    // Page opened with "#instant-quote" / "#upload-inspo" in the URL
+    function fromUrl() {
+        var name = window.location.hash.slice(1);
+        if (OPEN[name]) OPEN[name]();
+    }
+    window.addEventListener('hashchange', fromUrl);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fromUrl);
+    else fromUrl();
+})();
+</script>
 
 <script>
 /* ===== "ADDED TO CART" POPUP (like H&M: a card under the cart icon, no page change) =====

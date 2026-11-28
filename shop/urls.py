@@ -22,9 +22,7 @@ urlpatterns = [
     path('get-apparel-for/<slug:slug>/', views.get_apparel_for_page, name="get_apparel_for_page"),
     path('contact_sales/', views.contact_sales , name="contact_sales"),
     path('contact_support/', views.contact_support , name="contact_support"),
-    path('our_story/', views.our_story , name="our_story"),
-    path('instant-quote/', views.instant_quote, name="instant_quote"),               # Instant Quote on its own page
-    # Old Shop page -> new Shop page (permanent, keeps Google rankings)
+    path('our_story/', views.our_story , name="our_story"),    # Old Shop page -> new Shop page (permanent, keeps Google rankings)
     path('specials/', RedirectView.as_view(url='/shop/', permanent=True, query_string=True), name="specials"),
 
     # Shop pages (ShopDesign). Fixed paths first, then /shop/<occasion-slug>/

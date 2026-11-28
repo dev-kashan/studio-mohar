@@ -314,11 +314,6 @@ def our_story(request):
         'page_html': story.uploaded_html() if story else '',   # admin "Upload HTML"
     })
 
-def instant_quote(request):
-    """/instant-quote/ - the header's Instant Quote calculator on its own page (a link the
-    client can share / put in menus). The calculator itself lives in base.html."""
-    return render(request, 'shop/instant_quote.html')
-
 # specials() removed: /specials/ is a permanent redirect to /shop/ (see urls.py)
 
 def filter_products(request):
@@ -2521,7 +2516,8 @@ def all_products(request):
             if pc:
                 cat.card_image = pc.front_image.url
         categories.append(cat)
-    return render(request, 'shop/all_products.html', {'page': settings_, 'categories': categories})
+    return render(request, 'shop/all_products.html', {'page': settings_, 'categories': categories,
+                                                      'inspo_on_page': True})   # base.html: no 2nd inspo popup
 
 
 def category_styles(request, cat_slug):
@@ -2560,6 +2556,7 @@ def category_styles(request, cat_slug):
     return render(request, 'shop/category_styles.html', {
         'category': category, 'cards': cards, 'family_options': family_options, 'family': family,
         'others': others, 'page': ProductPageSettings.load(),
+        'inspo_on_page': True,   # this page has its own Upload inspo popup (base.html: no 2nd one)
     })
 
 
