@@ -76,8 +76,9 @@ EMAIL_USE_SSL = os.getenv('EMAIL_USE_SSL', 'False').lower() in ('true', '1', 'ye
 EMAIL_USE_TLS = not EMAIL_USE_SSL and os.getenv('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes')
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
-DEFAULT_FROM_EMAIL = 'hello@studiomohar.ca'
-SERVER_EMAIL = 'hello@studiomohar.ca'
+# "From" address of every email (must be the login account or one of its aliases)
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'hello@studiomohar.ca')
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 ADMIN_EMAILS = ['kashanabid14@gmail.com', 'kumail.kamani@studiomohar.ca']
 SUPPORT_EMAILS = ['support@studiomohar.ca']

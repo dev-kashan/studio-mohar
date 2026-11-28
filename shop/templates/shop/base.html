@@ -1331,6 +1331,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             generateColorGrid();
             return;
         }
+        // No products in the admin yet: nothing to show (used to throw a JS error on every page)
+        if (!selectedOption) {
+            currentProductAttributes = [];
+            generateColorGrid();
+            return;
+        }
 
         // Parse product attributes
         try {
