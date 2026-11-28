@@ -315,8 +315,23 @@
             .then(function (r) { return r.json().catch(function () { return { success: false }; }); })
             .then(function (res) {
                 if (res.success) {
-                    showMsg('Added to your cart. Taking you there...', true);
-                    window.location.href = '/cart/';
+                    addBtn.disabled = false;
+                    addBtn.textContent = 'Add to cart';
+                    // Stay on the page: "Added to your cart" popup (client: like H&M)
+                    if (typeof window.smCartAdded !== 'function') { window.location.href = '/cart/'; return; }
+                    var sizes = {}, pieces = 0;
+                    rows.forEach(function (r) { sizes[r.size] = (sizes[r.size] || 0) + r.qty; pieces += r.qty; });
+                    var title = document.querySelector('h1');
+                    window.smCartAdded({
+                        name: title ? title.textContent.trim() : 'Your design',
+                        detail: current.name,
+                        image: current.hero,
+                        lines: Object.keys(sizes).map(function (s) { return s + ' × ' + sizes[s]; }),
+                        total: document.getElementById('smTotal').textContent,
+                        count: res.cart_count
+                    });
+                    msg.textContent = '';
+                    msg.className = 'sm-form-msg';
                 } else {
                     showMsg(res.error || 'Something went wrong. Please try again.', false);
                     addBtn.disabled = false;

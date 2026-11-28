@@ -3714,7 +3714,7 @@ html, body { overflow-x: clip; }
     background: #ffffff;
 }
 .dl .dl-logo { display: inline-flex; align-items: center; font-weight: 800; font-size: 17px; letter-spacing: .1em; color: var(--dl-ink); }
-.dl-logo img { display: block; height: 36px; width: auto; max-width: 180px; object-fit: contain; }
+.dl-logo img { display: block; height: 52px; width: auto; max-width: 240px; object-fit: contain; } /* client: was too small at 36px */
 .dl-header-title { font-size: 15px; font-weight: 800; }
 .dl-next {
     height: 44px; padding: 0 22px; border: 0; border-radius: 10px;
@@ -4078,7 +4078,7 @@ html, body { overflow-x: clip; }
 @media (max-width: 860px) {
     .dl-header { height: 56px; padding: 0 12px 0 16px; }
     .dl .dl-logo { font-size: 14px; }
-    .dl-logo img { height: 30px; max-width: 140px; }
+    .dl-logo img { height: 42px; max-width: 170px; }
     .dl-next { padding: 0 18px; }
     .dl-pill { display: none !important; }
     .dl-header-title { display: none; }
@@ -4179,3 +4179,81 @@ html, body { overflow-x: clip; }
     .dl-card, .dl-card-photo img, .dl-swatch span, .dl-cta, .dl-next, .dl-tool { transition: none !important; }
     .dl-card:hover .dl-card-photo img, .dl-swatch:hover span { transform: none; }
 }
+
+/* =====================================================================
+   CLIENT UPDATE (Errors/Changes list) - 2026-11-28
+   ===================================================================== */
+
+/* ---- Size quantity: - / + buttons under each size box (product page + Design Lab) ---- */
+.sm-qty-steps { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid #cfd4cc; border-radius: 8px; overflow: hidden; background: #ffffff; }
+.sm-qty-steps button {
+    height: 30px; min-width: 0; padding: 0; border: 0; background: transparent;
+    font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1; color: #5a7355; cursor: pointer;
+    transition: background-color .15s ease;
+}
+.sm-qty-steps button + button { border-left: 1.5px solid #cfd4cc; }
+.sm-qty-steps button:hover:not(:disabled) { background: #eef2ec; }
+.sm-qty-steps button:active:not(:disabled) { background: #dfe7dc; }
+.sm-qty-steps button:disabled { color: #b8bdb5; cursor: not-allowed; }
+.sm-qty-steps button:focus-visible { outline: 2px solid #5a7355; outline-offset: -2px; }
+@media (hover: none) { .sm-qty-steps button { height: 36px; } }   /* bigger tap targets on phones */
+
+/* ---- Product page: "Add 4 more for 10% off" right under the sizes ---- */
+.pp-size-nudge { margin: 2px 0 0; font-size: 14px; line-height: 1.4; }
+
+/* ---- Footer email ---- */
+.footer-email { margin: 14px 0 0; }
+.footer-email a { color: inherit; font-weight: 600; text-decoration: none; }
+.footer-email a:hover { text-decoration: underline; }
+
+/* ---- "Added to your cart" popup (H&M style card, top right under the cart icon) ---- */
+.sm-added {
+    position: fixed; top: 84px; right: 20px; z-index: 2000;
+    width: min(360px, calc(100vw - 24px)); box-sizing: border-box;
+    background: #ffffff; color: #1c1f1b; border: 1px solid #e3e6e1; border-radius: 14px;
+    box-shadow: 0 18px 48px rgba(28, 31, 27, .18);
+    padding: 14px 16px 16px; font-family: 'Manrope', system-ui, sans-serif;
+    opacity: 0; transform: translateY(-12px); pointer-events: none; visibility: hidden;
+    transition: opacity .25s ease, transform .25s ease, visibility 0s linear .25s;
+}
+.sm-added.is-open { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .25s ease, transform .25s ease; }
+.sm-added p { margin: 0; }
+.sm-added-head { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.sm-added-head strong { flex: 1; }
+.sm-added-tick { width: 22px; height: 22px; border-radius: 50%; background: #5a7355; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+.sm-added-x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; font-size: 22px; line-height: 1; color: #4b5049; cursor: pointer; }
+.sm-added-x:hover { background: #f1f3f0; }
+.sm-added-item { display: flex; gap: 12px; margin: 12px 0 14px; padding-top: 12px; border-top: 1px solid #eceeea; }
+.sm-added-img { width: 84px; height: 96px; flex: none; object-fit: cover; border-radius: 10px; background: #f3f4f1; }
+.sm-added-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; color: #4b5049; }
+.sm-added-name { font-size: 15px; font-weight: 800; color: #1c1f1b; }
+.sm-added-total { margin-top: 4px !important; font-weight: 800; color: #1c1f1b; }
+.sm-added-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sm-added-btn {
+    display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 10px;
+    border: 1.5px solid #5a7355; border-radius: 10px; background: #ffffff; color: #5a7355 !important;
+    font-family: inherit; font-size: 14px; font-weight: 800; text-decoration: none !important; cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+.sm-added-btn:hover { background: #eef2ec; }
+.sm-added-btn.is-main { background: #5a7355; color: #ffffff !important; }
+.sm-added-btn.is-main:hover { background: #4a6146; }
+.sm-added-btn:focus-visible, .sm-added-x:focus-visible { outline: 3px solid #2f6fde; outline-offset: 2px; }
+@media (max-width: 575px) {
+    .sm-added { top: auto; bottom: 12px; right: 12px; left: 12px; width: auto; transform: translateY(16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sm-added, .sm-added.is-open { transition: none; transform: none; }
+}
+
+/* ---- /instant-quote/ page: the header's quote calculator shown inline ---- */
+.iq-page { max-width: 720px; margin: 0 auto; padding: 48px 20px 72px; box-sizing: border-box; font-family: 'Manrope', system-ui, sans-serif; }
+.iq-head { text-align: center; margin-bottom: 28px; }
+.iq-kicker { margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #5a7355; }
+.iq-head h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 40px); font-weight: 800; color: #1c1f1b; line-height: 1.15; }
+.iq-sub { margin: 0 auto; max-width: 560px; font-size: 16px; line-height: 1.55; color: #4b5049; }
+.iq-slot .quote-popup-container.is-inline {
+    position: static; transform: none; width: 100%; max-width: none; max-height: none; overflow: visible;
+    border: 1px solid #e3e6e1; border-radius: 16px; box-shadow: 0 10px 32px rgba(28, 31, 27, .08);
+}
+.iq-slot .quote-popup-container.is-inline .quote-popup-close { display: none; }

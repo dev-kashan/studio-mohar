@@ -292,7 +292,7 @@
                         <ul class="church-merch-nav-list">
                             {% for i in related_post %}
                             <li class="church-merch-nav-item">
-                                <a href="/blog_detail/{{i.slug}}" class="church-merch-nav-link">{{forloop.counter}}. {{i.title}}</a>
+                                <a href="/blog/{{i.slug}}/" class="church-merch-nav-link">{{forloop.counter}}. {{i.title}}</a>
                             </li>
                             {% endfor %}
                             <!-- <li class="church-merch-nav-item">

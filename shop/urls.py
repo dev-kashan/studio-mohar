@@ -9,7 +9,9 @@ urlpatterns = [
     path('all_products/', views.all_products , name="all_products"),
     path('save-design/', views.save_design , name="save_design"),
     path('blog/', views.blog , name="blog"),
-    path('blog_detail/<slug:slug>/', views.blog_detail , name="blog_detail"),
+    path('blog/<slug:slug>/', views.blog_detail , name="blog_detail"),              # client: URL = /blog/<post title>/
+    # Old blog links (/blog_detail/<slug>/) -> /blog/<slug>/ (permanent, keeps Google rankings)
+    path('blog_detail/<slug:slug>/', RedirectView.as_view(url='/blog/%(slug)s/', permanent=True), name="blog_detail_old"),
     path('retrieve-design/', views.retrieve_design_view, name='retrieve_design_request'),
     path("verify-code/", views.verify_design_code, name="verify_design_code"),
     path('design/<uid>/', views.load_design , name="load_design"),
@@ -21,6 +23,7 @@ urlpatterns = [
     path('contact_sales/', views.contact_sales , name="contact_sales"),
     path('contact_support/', views.contact_support , name="contact_support"),
     path('our_story/', views.our_story , name="our_story"),
+    path('instant-quote/', views.instant_quote, name="instant_quote"),               # Instant Quote on its own page
     # Old Shop page -> new Shop page (permanent, keeps Google rankings)
     path('specials/', RedirectView.as_view(url='/shop/', permanent=True, query_string=True), name="specials"),
 

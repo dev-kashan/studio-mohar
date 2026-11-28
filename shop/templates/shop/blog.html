@@ -242,13 +242,13 @@ trends & more from our experienced team.">
 
 <div class="blog-grid" id="blogGrid">
     {% for post in posts %}
-    <article class="blog-card fade-in" data-category="{{ post.category.slug }}" onclick="window.location.href='/blog_detail/{{post.slug}}'">
+    <article class="blog-card fade-in" data-category="{{ post.category.slug }}" onclick="window.location.href='/blog/{{post.slug}}/'">
         <img src="{{ post.image.url }}" alt="{{ post.title }}" class="blog-image">
         <div class="blog-content">
             <div class="blog-date">{{ post.date|date:"F d, Y" }}</div>
             <h2 class="blog-title">{{ post.title }}</h2>
             <p class="blog-excerpt">{{ post.excerpt|truncatewords:25 }}</p>
-            <a href="/blog_detail/{{post.slug}}" class="read-more">Read More →</a>
+            <a href="/blog/{{post.slug}}/" class="read-more">Read More →</a>
         </div>
     </article>
     {% endfor %}

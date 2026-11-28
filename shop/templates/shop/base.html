@@ -857,8 +857,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- Result Container -->
 <div class="quote-result-container" id="quoteResultContainer" style="display:none;">
     <div class="quote-result-header">
-        <div class="quote-result-price" id="resultPrice">$0.00 per shirt</div>
-        <div class="quote-result-total" id="resultTotal">Total $0.00</div>
+        <div class="quote-result-price" id="resultPrice">C$0.00 per shirt</div>
+        <div class="quote-result-total" id="resultTotal">Total C$0.00</div>
         <a href="#" class="quote-edit-link" onclick="editQuote()">
             <i class="fas fa-edit"></i> Edit the quote
         </a>
@@ -1863,8 +1863,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <a href="https://www.facebook.com/studiomohar" target="_blank"><i class="fab fa-facebook-f"></i></a>
     <a href="https://www.instagram.com/studio_mohar/" target="_blank"><i class="fab fa-instagram"></i></a>
     <a href=" https://www.linkedin.com/company/studio-mohar" target="_blank"><i class="fab fa-linkedin"></i></a>
-    <a href="mailto:support@studiomohar.ca"><i class="far fa-envelope"></i></a>
+    <a href="mailto:hello@mohar.ca" aria-label="Email hello@mohar.ca"><i class="far fa-envelope"></i></a>
 </div>
+                <!-- Footer email (client: all emails should say hello@mohar.ca) -->
+                <p class="footer-email"><a href="mailto:hello@mohar.ca">hello@mohar.ca</a></p>
 
                 <!-- <div class="business-hours">
                     <p><strong>Ruii.com</strong></p>
@@ -1907,6 +1909,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     <h5>Resources</h5>
                     <ul class="footer-links-right">
                         <li><a href="/our_story/">About Us</a></li>
+                        <li><a href="/instant-quote/">Instant Quote</a></li>
                         <li><a href="/blog/">Blog</a></li>
                         <li><a href="/contact_sales/">Contact Sales</a></li>
                         <li><a href="/contact_support/">Contact Support</a></li>
@@ -2525,8 +2528,59 @@ document.addEventListener('DOMContentLoaded', function() {
 
     </script>
 
-
-
+<script>
+/* ===== "ADDED TO CART" POPUP (like H&M: a card under the cart icon, no page change) =====
+   window.smCartAdded({ name, detail, image, lines: ['S × 2', 'M × 1'], total: 'C$40.00', count: 3 })
+   Used by the product page (Buy blank) and the Shop design page. The Design Lab has its own
+   copy in design-lab.js (it does not use this base template). Styles: .sm-added* in new_syle.css */
+(function () {
+    var box = null, timer = null;
+    function close() {
+        if (!box) return;
+        box.classList.remove('is-open');
+        clearTimeout(timer);
+    }
+    window.smCartAdded = function (item) {
+        item = item || {};
+        // Header cart badges show the new number of items
+        if (typeof item.count === 'number') {
+            document.querySelectorAll('.smh-cart-count, .cart_count').forEach(function (el) { el.textContent = item.count; });
+        }
+        if (!box) {
+            box = document.createElement('aside');
+            box.className = 'sm-added';
+            box.setAttribute('role', 'status');
+            box.setAttribute('aria-live', 'polite');
+            box.innerHTML =
+                '<div class="sm-added-head"><span class="sm-added-tick" aria-hidden="true">&#10003;</span><strong>Added to your cart</strong>' +
+                '<button type="button" class="sm-added-x" aria-label="Close">&times;</button></div>' +
+                '<div class="sm-added-item"><img class="sm-added-img" alt=""><div class="sm-added-info">' +
+                '<p class="sm-added-name"></p><p class="sm-added-detail"></p><p class="sm-added-lines"></p><p class="sm-added-total"></p></div></div>' +
+                '<div class="sm-added-actions"><a href="/cart/" class="sm-added-btn is-main">View cart</a>' +
+                '<button type="button" class="sm-added-btn sm-added-keep">Continue shopping</button></div>';
+            document.body.appendChild(box);
+            box.querySelector('.sm-added-x').addEventListener('click', close);
+            box.querySelector('.sm-added-keep').addEventListener('click', close);
+            box.addEventListener('mouseenter', function () { clearTimeout(timer); });
+            box.addEventListener('mouseleave', function () { timer = setTimeout(close, 4000); });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+        }
+        var img = box.querySelector('.sm-added-img');
+        img.hidden = !item.image;
+        if (item.image) img.src = item.image;
+        box.querySelector('.sm-added-name').textContent = item.name || '';
+        box.querySelector('.sm-added-detail').textContent = item.detail || '';
+        box.querySelector('.sm-added-lines').textContent = (item.lines || []).join(' · ');
+        box.querySelector('.sm-added-total').textContent = item.total ? 'Total ' + item.total : '';
+        // restart the slide-in, then close by itself after 7s (paused while the mouse is on it)
+        box.classList.remove('is-open');
+        void box.offsetWidth;
+        box.classList.add('is-open');
+        clearTimeout(timer);
+        timer = setTimeout(close, 7000);
+    };
+})();
+</script>
 
 </body>
 </html>

@@ -1605,9 +1605,15 @@ class AboutUs(models.Model):
     long_desc = models.CharField(max_length=255)
     meta_title = models.CharField(max_length=255, default='', blank=True, verbose_name='SEO title')
     meta_description = models.TextField(max_length=1000, default='', blank=True, verbose_name='SEO description')
-        
+    # "Upload HTML" option (same as blog posts / services): replaces the whole About Us page
+    html_file = models.FileField(upload_to='shop/page_html/', blank=True, null=True, validators=[validate_html_file],
+                                 verbose_name='Upload HTML', help_text=HTML_FILE_HELP)
+
     def __str__(self):
         return self.title
+
+    def uploaded_html(self):
+        return read_uploaded_html(self.html_file)
 
     class Meta:
         verbose_name_plural = '22. About Us'

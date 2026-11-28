@@ -314,6 +314,10 @@
         }
     </style>
     <body>
+{% if page_html %}
+<!-- About Us HTML uploaded in the admin (22. About Us -> Upload HTML) replaces the whole page (header and footer stay) -->
+<main class="sm-home-html"><div class="sm-uploaded-html">{{ page_html|safe }}</div></main>
+{% else %}
     <!-- Hero Section -->
 <section class="hero-section">
     <div class="container">
@@ -360,6 +364,7 @@
     </div>
 </section>
 {% endfor %}
+{% endif %}{# end: no uploaded About Us HTML #}
 
      {% comment %} <!-- Founding Story  -->
     <section class="milestone">

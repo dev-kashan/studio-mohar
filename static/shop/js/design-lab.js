@@ -30,7 +30,7 @@
 
     var $ = function (id) { return document.getElementById(id); };
     var all = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
-    function money(n) { return '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+    function money(n) { return 'C$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
     function round2(n) { return Math.round(n * 100) / 100; }
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
     function uid() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -841,19 +841,37 @@
             var id = 'dl-qty-' + s.label.replace(/\W/g, '');
             var cell = document.createElement('div');
             cell.className = 'dl-size';
-            cell.innerHTML = '<label></label><input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off">';
+            // Quantity box with - / + buttons under it (client: "sizes should have +-")
+            cell.innerHTML = '<label></label><input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off">' +
+                '<div class="sm-qty-steps"><button type="button" data-d="-1">&minus;</button><button type="button" data-d="1">+</button></div>';
             var label = cell.querySelector('label'), input = cell.querySelector('input');
+            var minus = cell.querySelector('[data-d="-1"]'), plus = cell.querySelector('[data-d="1"]');
+            minus.setAttribute('aria-label', 'One less ' + s.label);
+            plus.setAttribute('aria-label', 'One more ' + s.label);
             label.textContent = s.label;
             label.htmlFor = id;
             input.id = id;
-            input.value = state.qty[s.name] || '';
-            input.classList.toggle('has-qty', !!state.qty[s.name]);
+            function setQty(n) {
+                n = Math.max(0, Math.min(9999, n || 0));
+                state.qty[s.name] = n;
+                input.value = n ? String(n) : '';
+                input.classList.toggle('has-qty', n > 0);
+                minus.disabled = n <= 0;
+            }
+            setQty(state.qty[s.name]);
             input.addEventListener('input', function () {
                 var v = input.value.replace(/[^0-9]/g, '').slice(0, 4);
                 input.value = v;
                 state.qty[s.name] = parseInt(v, 10) || 0;
                 input.classList.toggle('has-qty', state.qty[s.name] > 0);
+                minus.disabled = state.qty[s.name] <= 0;
                 renderPrice();
+            });
+            [minus, plus].forEach(function (b) {
+                b.addEventListener('click', function () {
+                    setQty((state.qty[s.name] || 0) + parseInt(b.dataset.d, 10));
+                    renderPrice();
+                });
             });
             grid.appendChild(cell);
         });
@@ -1115,7 +1133,11 @@
             state.dirty = false;
             updateUrl();
             if (action === 'cart') {
-                window.location.href = res.cart_url || DATA.urls.cart;
+                // Stay in the Design Lab: "Added to your cart" popup (client: like H&M)
+                button.disabled = false; button.innerHTML = label;
+                closeModal(true);
+                var pics = JSON.parse(fd.get('previews') || '{}');
+                cartAdded(pics.front || pics[Object.keys(pics)[0]] || '', res.cart_count);
                 return;
             }
             button.disabled = false; button.innerHTML = label;
@@ -1229,8 +1251,52 @@
         }).then(function (res) {
             if (!res.success) { toast(res.error || 'Something went wrong. Please try again.', true); return; }
             state.dirty = false;
-            window.location.href = res.cart_url || DATA.urls.cart;
+            var t = document.querySelector('.dl-toast');
+            if (t) t.hidden = true;
+            cartAdded('', res.cart_count);
         }).catch(function () { toast('Could not add to cart - please check your connection and try again.', true); });
+    }
+
+    // "Added to your cart" card, top right (same look as window.smCartAdded in base.html,
+    // which this page does not load). Styles: .sm-added* in new_syle.css
+    var addedBox = null, addedTimer = null;
+    function cartAdded(image, count) {
+        var q = quote(), c = state.color;
+        if (!addedBox) {
+            addedBox = document.createElement('aside');
+            addedBox.className = 'sm-added';
+            addedBox.setAttribute('role', 'status');
+            addedBox.setAttribute('aria-live', 'polite');
+            addedBox.innerHTML =
+                '<div class="sm-added-head"><span class="sm-added-tick" aria-hidden="true">&#10003;</span><strong>Added to your cart</strong>' +
+                '<button type="button" class="sm-added-x" aria-label="Close">&times;</button></div>' +
+                '<div class="sm-added-item"><img class="sm-added-img" alt=""><div class="sm-added-info">' +
+                '<p class="sm-added-name"></p><p class="sm-added-detail"></p><p class="sm-added-lines"></p><p class="sm-added-total"></p></div></div>' +
+                '<div class="sm-added-actions"><a class="sm-added-btn is-main">View cart</a>' +
+                '<button type="button" class="sm-added-btn sm-added-keep">Keep designing</button></div>';
+            document.body.appendChild(addedBox);
+            addedBox.querySelector('.is-main').href = DATA.urls.cart || '/cart/';
+            var hide = function () { addedBox.classList.remove('is-open'); clearTimeout(addedTimer); };
+            addedBox.querySelector('.sm-added-x').addEventListener('click', hide);
+            addedBox.querySelector('.sm-added-keep').addEventListener('click', hide);
+            addedBox.addEventListener('mouseenter', function () { clearTimeout(addedTimer); });
+            addedBox.addEventListener('mouseleave', function () { addedTimer = setTimeout(hide, 4000); });
+            addedBox.hide = hide;
+        }
+        var img = addedBox.querySelector('.sm-added-img');
+        var src = image || (c.sides ? (c.sides.front || c.sides[Object.keys(c.sides)[0]]) : '');
+        img.hidden = !src;
+        if (src) img.src = src;
+        addedBox.querySelector('.sm-added-name').textContent = state.style.name + (visibleItems().length ? '' : ' (blank)');
+        addedBox.querySelector('.sm-added-detail').textContent = c.name || '';
+        addedBox.querySelector('.sm-added-lines').textContent = c.sizes.filter(function (z) { return state.qty[z.name] > 0; })
+            .map(function (z) { return z.label + ' × ' + state.qty[z.name]; }).join(' · ');
+        addedBox.querySelector('.sm-added-total').textContent = q.q ? 'Total ' + money(q.total) : '';
+        addedBox.classList.remove('is-open');
+        void addedBox.offsetWidth;
+        addedBox.classList.add('is-open');
+        clearTimeout(addedTimer);
+        addedTimer = setTimeout(addedBox.hide, 7000);
     }
 
     function updateUrl() {

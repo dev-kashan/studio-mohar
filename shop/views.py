@@ -310,8 +310,14 @@ def our_story(request):
     sections = story.sections.all() if story else []
     return render(request, 'shop/our_story.html', {
         'story': story,
-        'sections': sections
+        'sections': sections,
+        'page_html': story.uploaded_html() if story else '',   # admin "Upload HTML"
     })
+
+def instant_quote(request):
+    """/instant-quote/ - the header's Instant Quote calculator on its own page (a link the
+    client can share / put in menus). The calculator itself lives in base.html."""
+    return render(request, 'shop/instant_quote.html')
 
 # specials() removed: /specials/ is a permanent redirect to /shop/ (see urls.py)
 
@@ -834,7 +840,7 @@ def stripe_success(request):
         # if any(sum(i.quantity for i in item.cart_items.all()) >= 50 for item in cart_items):
             base_delivery_days = 30
 
-    estimated_delivery_date = date.today() + timedelta(days=base_delivery_days)
+    estimated_delivery_date = _today_est() + timedelta(days=base_delivery_days)
 
     # ---- Create order ----
     order = Order.objects.create(
@@ -2129,7 +2135,7 @@ def add_to_cart_shop_design(request):
                 personalization=json.dumps(personalization) if any(p["value"] for p in personalization) else "",
             )
 
-    return JsonResponse({"success": True, "cart_id": cart.id})
+    return JsonResponse({"success": True, "cart_id": cart.id, "cart_count": _cart_count(request)})
 
 
 @csrf_exempt
@@ -2569,11 +2575,15 @@ def style_page(request, cat_slug, style_slug):
     page = ProductPageSettings.load()
 
     start = colors[0]
-    want = request.GET.get('color', '')
+    # ?color=red (colour name, client wants this in the URL) - old links with ?color=28 still work
+    want = request.GET.get('color', '').strip().lower()
     if want.isdigit():
         start = next((c for c in colors if c['id'] == int(want)), start)
+    elif want:
+        from django.utils.text import slugify
+        start = next((c for c in colors if slugify(c['name']) == want), start)
 
-    today = date.today()
+    today = _today_est()
     first_day = today + timedelta(days=page.delivery_min_days)
     last_day = today + timedelta(days=page.delivery_max_days)
     if first_day.month == last_day.month:
@@ -2719,10 +2729,18 @@ def _dl_pricing():
             'maxEmb': int(pricing.max_embroidery) if pricing else 10}
 
 
+def _today_est():
+    """Today's date in Eastern time (Toronto). Delivery dates count from here, not from the
+    server's own clock (client: "Delivery Date should be calculated using EST")."""
+    import pytz   # comes with Django 3.2
+    from datetime import datetime as _dt
+    return _dt.now(pytz.timezone('America/Toronto')).date()
+
+
 def _arrives(extra_days=0):
     """'Nov 27–Dec 2' delivery window from the product page settings (+ extra days for embroidery)."""
     page = ProductPageSettings.load()
-    today = date.today()
+    today = _today_est()
     first_day = today + timedelta(days=page.delivery_min_days + extra_days)
     last_day = today + timedelta(days=page.delivery_max_days + extra_days)
     if first_day.month == last_day.month:
@@ -2915,7 +2933,7 @@ def design_lab(request):
             start['sizes'] = _dl_parse_sizes(request.GET.get('sizes', ''), color) or {
                 name: qty for name, qty in cart_sizes.items() if any(s['name'] == name for s in color['sizes'])}
 
-    today = date.today()
+    today = _today_est()
     first_day = today + timedelta(days=page.delivery_min_days)
     last_day = today + timedelta(days=page.delivery_max_days)
     if first_day.month == last_day.month:
@@ -3161,7 +3179,8 @@ def design_lab_save(request):
     except Exception as exc:
         print(f'Design Lab save {design.uid}: email not sent: {exc}')
 
-    return JsonResponse({'success': True, 'uid': str(design.uid), 'cart_url': '/cart/' if cart else ''})
+    return JsonResponse({'success': True, 'uid': str(design.uid), 'cart_url': '/cart/' if cart else '',
+                         'cart_count': _cart_count(request)})
 
 
 # =====================================================================
@@ -3211,7 +3230,14 @@ def add_blank_to_cart(request):
             price_of_each=each, total_price=total, design_details='Blank - no print or embroidery')
         for size_name, qty, unit in rows:
             GuestCartItem.objects.create(cart=cart, size=size_name, quantity=qty, unit_price=float(unit))
-    return JsonResponse({'success': True, 'cart_url': '/cart/'})
+    return JsonResponse({'success': True, 'cart_url': '/cart/', 'cart_count': _cart_count(request),
+                         'total': f'{float(total):.2f}'})
+
+
+def _cart_count(request):
+    """Items in this visitor's cart - the "Added to cart" popup updates the header badge with it."""
+    key = request.session.session_key
+    return GuestCart.objects.filter(session_id=key).count() if key else 0
 
 
 # =====================================================================

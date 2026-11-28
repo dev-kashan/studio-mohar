@@ -1,4 +1,5 @@
 import os
+from django import forms
 from django.contrib import admin
 from django.db.models import Q
 from django.forms.models import BaseInlineFormSet
@@ -813,6 +814,9 @@ class AboutUsAdmin(admin.ModelAdmin):
     inlines = [AboutSectionsInline]
     fieldsets = [
         (None, {"fields": ('title', 'short_desc', 'long_desc')}),
+        ("Upload HTML", {"fields": ('html_file',),
+                         "description": "Optional: an .html file here replaces the whole About Us page "
+                                        "(the sections below are then not shown). Clear it to go back."}),
         ("SEO", {"fields": ('meta_title', 'meta_description')}),
     ]
 
@@ -897,8 +901,26 @@ class BlogCategoryAdmin(admin.ModelAdmin):
     list_display = ('name', 'slug')
     prepopulated_fields = {"slug": ("name",)}
 
+class BlogPostAdminForm(forms.ModelForm):
+    """Blog URL is /blog/<title>/, so two posts can't share a title (client request)."""
+    class Meta:
+        model = BlogPost
+        fields = '__all__'
+        help_texts = {'slug': 'The post URL: /blog/<this>/. Filled in from the title.'}
+
+    def clean_title(self):
+        title = (self.cleaned_data.get('title') or '').strip()
+        same = BlogPost.objects.filter(title__iexact=title)
+        if self.instance.pk:
+            same = same.exclude(pk=self.instance.pk)
+        if same.exists():
+            raise forms.ValidationError('A blog post with this title already exists. Please use a different title.')
+        return title
+
+
 @admin.register(BlogPost)
 class BlogPostAdmin(admin.ModelAdmin):
+    form = BlogPostAdminForm
     list_display = ('title', 'category', 'date')
     prepopulated_fields = {"slug": ("title",)}
     search_fields = ('title', 'excerpt')

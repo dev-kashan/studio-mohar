@@ -80,6 +80,8 @@
                         {{ page.size_chart_heading }}</a>{% endif %}
                 </div>
                 <div class="pp-size-grid" id="ppSizes"></div>
+                <!-- "Add 4 more for 10% off" right under the sizes (client request) -->
+                <p class="pp-nudge pp-size-nudge" id="ppNudge" hidden></p>
             </div>
 
             <!-- Price + delivery -->
@@ -91,8 +93,9 @@
                         <span class="pp-for">each &middot; <strong id="ppTotal"></strong> for <span id="ppPieces"></span></span>
                         <span class="pp-pill" id="ppPill" hidden></span>
                     </div>
-                    <!-- "Includes a full-colour front print" only shows when at least one print is picked -->
-                    <p class="pp-includes"><span id="ppIncludes">{{ page.includes_text }} &middot; </span><span class="pp-nudge" id="ppNudge"></span></p>
+                    <!-- "Includes a full-colour front print": not shown any more (client request);
+                         the nudge moved under the sizes -->
+                    <p class="pp-includes" hidden><span id="ppIncludes" hidden>{{ page.includes_text }} &middot; </span></p>
                     <p class="pp-saving" id="ppSaving" hidden></p>
                 </div>
                 <div id="ppPriceOff">
@@ -241,7 +244,7 @@
     var addons = { print: 0, emb: 0 };   // print sides and embroidery locations picked here
 
     var $ = function (id) { return document.getElementById(id); };
-    function money(n) { return '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+    function money(n) { return 'C$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
     function isPromo(c) { return data.promoPct > 0 && c.is_promo; }
 
     // ---- Gallery ----
@@ -281,18 +284,36 @@
             var id = 'pp-qty-' + s.label.replace(/\W/g, '');
             var cell = document.createElement('div');
             cell.className = 'pp-size';
-            cell.innerHTML = '<label></label><input type="text" inputmode="numeric" placeholder="0" autocomplete="off">';
+            // Quantity box with - / + buttons under it (client: "sizes should have +-")
+            cell.innerHTML = '<label></label><input type="text" inputmode="numeric" placeholder="0" autocomplete="off">' +
+                '<div class="sm-qty-steps"><button type="button" data-d="-1">&minus;</button><button type="button" data-d="1">+</button></div>';
             var label = cell.querySelector('label'), input = cell.querySelector('input');
+            var minus = cell.querySelector('[data-d="-1"]'), plus = cell.querySelector('[data-d="1"]');
+            minus.setAttribute('aria-label', 'One less ' + s.label);
+            plus.setAttribute('aria-label', 'One more ' + s.label);
             label.textContent = s.label; label.htmlFor = id;
             input.id = id;
-            input.value = qty[s.name] || '';
-            input.classList.toggle('has-qty', !!qty[s.name]);
+            function setQty(n) {
+                n = Math.max(0, Math.min(9999, n || 0));
+                qty[s.name] = n;
+                input.value = n ? String(n) : '';
+                input.classList.toggle('has-qty', n > 0);
+                minus.disabled = n <= 0;
+            }
+            setQty(qty[s.name]);
             input.addEventListener('input', function () {
                 var v = input.value.replace(/[^0-9]/g, '').slice(0, 4);
                 input.value = v;
                 qty[s.name] = parseInt(v, 10) || 0;
                 input.classList.toggle('has-qty', qty[s.name] > 0);
+                minus.disabled = qty[s.name] <= 0;
                 renderPrice();
+            });
+            [minus, plus].forEach(function (b) {
+                b.addEventListener('click', function () {
+                    setQty((qty[s.name] || 0) + parseInt(b.dataset.d, 10));
+                    renderPrice();
+                });
             });
             grid.appendChild(cell);
         });
@@ -339,6 +360,7 @@
             $('ppFrom').textContent = txt;
             $('ppBarPieces').textContent = '0 pieces';
             $('ppBarTotal').textContent = '–';
+            $('ppNudge').hidden = true;
             return;
         }
         var tier = tierFor(q), pct = tier ? tier.pct : 0;
@@ -365,7 +387,7 @@
         $('ppPill').textContent = pct + '% off';
         var nt = nextTier(q);
         $('ppNudge').textContent = nt ? ('Add ' + (nt.min - q) + ' more for ' + nt.pct + '% off') : 'Best bulk price unlocked';
-        $('ppIncludes').hidden = addons.print < 1;
+        $('ppNudge').hidden = false;
         $('ppBarPieces').textContent = q + (q === 1 ? ' piece' : ' pieces');
         $('ppBarTotal').textContent = money(total);
     }
@@ -419,8 +441,19 @@
                                headers: { 'X-CSRFToken': getCookie('csrftoken'), 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { return r.json(); })
             .then(function (r) {
-                if (r.success) { window.location.href = r.cart_url || data.cartUrl; return; }
-                btn.disabled = false; showError(r.error || 'Something went wrong. Please try again.');
+                btn.disabled = false;
+                if (!r.success) { showError(r.error || 'Something went wrong. Please try again.'); return; }
+                // Stay on the page: "Added to your cart" popup (client: like H&M)
+                if (typeof window.smCartAdded !== 'function') { window.location.href = r.cart_url || data.cartUrl; return; }
+                window.smCartAdded({
+                    name: data.productName + ' (blank)',
+                    detail: current.name,
+                    image: $('ppMainImg').src,
+                    lines: current.sizes.filter(function (s) { return qty[s.name] > 0; })
+                        .map(function (s) { return s.label + ' × ' + qty[s.name]; }),
+                    total: r.total ? money(parseFloat(r.total)) : '',   // blank price (no prints / embroidery)
+                    count: r.cart_count
+                });
             })
             .catch(function () { btn.disabled = false; showError('Could not add to cart - please check your connection and try again.'); });
     });
@@ -440,6 +473,14 @@
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeChart(); });
     }
 
+    // URL shows the colour name (?color=royal-blue), not its id (client request).
+    // Same as Django's slugify, which style_page uses to read it back.
+    function colorInUrl() {
+        var slug = current.name.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/[\s-]+/g, '-');
+        if (slug && window.history.replaceState) history.replaceState(null, '', '?color=' + slug);
+    }
+    if (/[?&]color=\d+/.test(window.location.search)) colorInUrl();   // old ?color=28 links
+
     // ---- Colour swatches ----
     document.querySelectorAll('.pp-swatch').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -450,7 +491,7 @@
                 x.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
             renderGallery(); renderSizes(); renderPrice();
-            history.replaceState(null, '', '?color=' + current.id);
+            colorInUrl();
         });
     });
 

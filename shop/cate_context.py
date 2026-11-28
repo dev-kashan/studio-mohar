@@ -7,10 +7,8 @@ def category_context(request):
         request.session.save()
         session_id = request.session.session_key
 
-    if request.user.is_authenticated:
-        cart_count = GuestCart.objects.filter(session_id=session_id).count()
-    else:
-        cart_count = 0 
+    # Cart badge: items in this visitor's cart (guests too - the cart is per session, no login needed)
+    cart_count = GuestCart.objects.filter(session_id=session_id).count() if session_id else 0
     Cate = Category.objects.filter(active=True)
     currency = 'C$'
     delivery = 10
