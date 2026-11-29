@@ -80,11 +80,14 @@ EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'hello@studiomohar.ca')
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
-ADMIN_EMAILS = ['kashanabid14@gmail.com', 'kumail.kamani@studiomohar.ca']
-SUPPORT_EMAILS = ['support@studiomohar.ca']
-SALES_EMAILS = ['orders@studiomohar.ca']
-ORDER_EMAILS = ['orders@studiomohar.ca']
-DESIGN_SAVED_EMAILS = ['design@studiomohar.ca']
+# Every team notification (orders, saved designs, sales/support, admin) goes to ONE inbox.
+# Override with NOTIFY_EMAIL in .env if it ever changes.
+NOTIFY_EMAIL = os.getenv('NOTIFY_EMAIL', 'hello@mohar.ca')
+ADMIN_EMAILS = [NOTIFY_EMAIL]
+SUPPORT_EMAILS = [NOTIFY_EMAIL]
+SALES_EMAILS = [NOTIFY_EMAIL]
+ORDER_EMAILS = [NOTIFY_EMAIL]
+DESIGN_SAVED_EMAILS = [NOTIFY_EMAIL]
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800   # 50 MB
 FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800   # 50 MB

@@ -1747,7 +1747,7 @@ def save_design(request):
         msg = EmailMultiAlternatives(
             subject,
             text_content,
-            settings.DEFAULT_FROM_EMAIL,  # hello@studiomohar.ca
+            settings.DEFAULT_FROM_EMAIL,  # sender account from .env
             [email] + settings.DESIGN_SAVED_EMAILS,
             reply_to=[email],  # optional
         )
