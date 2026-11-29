@@ -704,7 +704,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <select class="quote-product-select" id="productSelect" onchange="handleProductChange()">
             {% for i in mockup_products %}
             <option value="{{i.product_id}}" data-category="{{ i.categories.category_name|default:'Other' }}"
-                data-image="/media/{{i.blank_image}}"
+                data-image="{% if i.blank_image %}/media/{{i.blank_image}}{% endif %}"
                 data-attributes='[
                     {% for attr in i.productattribute_set.all %}
                     {
