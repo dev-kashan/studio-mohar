@@ -942,15 +942,32 @@
         }
         box.innerHTML = html;
         // Price step lines
-        var sides = r.used.map(function (s) { return LABELS[s].toLowerCase(); }).join(' + ');
+        // A side only counts as "print" when it has at least one printed artwork. A side with
+        // embroidery only still pays its side price, but that is shown on its embroidery line.
+        var visItems = visibleItems();
+        var printSides = r.used.filter(function (s) {
+            return visItems.some(function (i) { return i.side === s && i.method !== 'embroidery'; });
+        });
+        var sides = printSides.map(function (s) { return LABELS[s].toLowerCase(); }).join(' + ');
+        var keep = 1 - r.pct / 100;
+        // One embroidery's price per piece, after the tier (+ its share of the side price on embroidery-only sides)
+        function embEach(i) {
+            var each = DATA.pricing.emb;
+            if (printSides.indexOf(i.side) === -1) {
+                var onSide = r.embItems.filter(function (e) { return e.side === i.side; }).length;
+                each += DATA.pricing.sides[i.side] / onSide;
+            }
+            return each * keep;
+        }
         // Apparel + print line = total minus embroidery, so the lines always add up to the total
-        var embLine = r.embItems.length ? r.embPiece / r.embItems.length : 0;   // one embroidery, after the tier
-        var baseTotal = r.total - embLine * r.embItems.length * r.q;
+        var embSum = r.embItems.reduce(function (a, i) { return a + embEach(i); }, 0);
+        var baseTotal = r.total - embSum * r.q;
         var lines = '<div class="dl-line"><span>' + esc(state.style.name) + (sides ? ' + print (' + sides + ')' : ' · blank, no print') + '<small>' +
-                    money(r.q ? baseTotal / r.q : r.baseEach) + ' × ' + r.q + '</small></span><span>' + money(baseTotal) + '</span></div>';
+                    money(r.q ? baseTotal / r.q : r.baseEach - embSum) + ' × ' + r.q + '</small></span><span>' + money(baseTotal) + '</span></div>';
         r.embItems.forEach(function (i) {
-            lines += '<div class="dl-line"><span>Embroidery · ' + LABELS[i.side] + '<small>' + money(embLine) + ' × ' + r.q +
-                     '</small></span><span>' + money(embLine * r.q) + '</span></div>';
+            var e = embEach(i);
+            lines += '<div class="dl-line"><span>Embroidery · ' + LABELS[i.side] + '<small>' + money(e) + ' × ' + r.q +
+                     '</small></span><span>' + money(e * r.q) + '</span></div>';
         });
         if (r.embItems.length) lines += '<p class="dl-hint">Embroidery is an estimate until we check your stitch count.</p>';
         lines += '<div class="dl-rule"></div>' +
