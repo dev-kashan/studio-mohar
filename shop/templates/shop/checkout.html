@@ -3082,14 +3082,14 @@ span.grand_total_rs {
       <input type="radio" name="shipping_type" id="standard_shipping" value="standard" checked>
       <div class="content_of_option"> 
         <span>Standard</span>
-        <div><small>Shipping time ({{pricing.standard_shipping_time}} days)</small> </div>
+        <div><small>Shipping time ({{pricing.standard_shipping_time}}{% if "day" not in pricing.standard_shipping_time|lower %} days{% endif %})</small> </div>
         </div>
     </label>
     <label class="custom-shipping-option">
       <input type="radio" name="shipping_type" id="rush_order" value="rush">
       <div class="content_of_option">
         <span>Rush Order (+C${{pricing.rush_shipping_fee|floatformat:"-1"}})</span>
-        <div><small>Shipping time ({{pricing.rush_shipping_time}} days)</small> </div>
+        <div><small>Shipping time ({{pricing.rush_shipping_time}}{% if "day" not in pricing.rush_shipping_time|lower %} days{% endif %})</small> </div>
         </div>
     </label>
     <label class="custom-shipping-option" title="Applicable for orders with any one item with at least 50 pieces.">
@@ -3196,15 +3196,17 @@ $(document).ready(function () {
 
     // --- Step 2: Postal validation ---
     const postalRegex = /^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/;
+    // Rush fee shows straight away, also before a (valid) postal code is typed
+    const rushNow = shippingType === 'rush' ? shippingSettings.rushFee : 0;
     if (!postal) {
       $('#zip_error').hide();
-      finalizeShipping(subtotal, shipping, taxRate);
+      finalizeShipping(subtotal, shipping + rushNow, taxRate);
       return;
     }
 
     if (!postalRegex.test(postal)) {
       $('#zip_error').show();
-      finalizeShipping(subtotal, shipping, taxRate);
+      finalizeShipping(subtotal, shipping + rushNow, taxRate);
       return;
     } else {
       $('#zip_error').hide();
