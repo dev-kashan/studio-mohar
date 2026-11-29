@@ -298,9 +298,12 @@
 
 
   function initListaOrcamento() {
-    var products = $.CestaFeira({
-        debug: true
-      }).getItems(),
+    // The cart now lives on the server (GuestCart). Items left in the old
+    // localStorage cart ("cesta-feira-items", from the previous site) used to be
+    // drawn on cart/checkout as "undefined x ... NaN" ghost rows and added hidden
+    // inputs to the checkout form. Don't render them, and clear the stale key.
+    try { $.jStorage.deleteKey(PRODUCTS_KEY); } catch (e) {}
+    var products = {},
       totalValueTemp = 0,
       $cartItems = $('.allcartview');
 
