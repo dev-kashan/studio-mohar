@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Page not found | Studio Mohar</title>
+<style>
+  /* Stand-alone on purpose: no base template, so this page can't fail while rendering an error */
+  :root { --bg:#FAF8F4; --ink:#1D1D1B; --muted:#4A4A45; --green:#5A6F52; --green-ink:#3E4F38; --line:#E2DED4; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--ink);
+         font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding:20px 24px; border-bottom:1px solid var(--line); background:#fff; }
+  header a { color:var(--ink); text-decoration:none; font-family: Georgia, "Times New Roman", serif; font-size:22px; letter-spacing:.04em; }
+  main { flex:1; display:flex; align-items:center; justify-content:center; padding:48px 24px; }
+  .box { max-width:560px; text-align:center; }
+  .code { color:var(--green); font-weight:700; letter-spacing:.12em; font-size:13px; text-transform:uppercase; }
+  h1 { font-family: "Playfair Display", Georgia, serif; font-size:40px; line-height:1.15; margin:12px 0 12px; }
+  p { color:var(--muted); font-size:16px; line-height:1.6; margin:0 0 28px; }
+  .actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .btn { display:inline-block; padding:12px 20px; border-radius:8px; font-weight:600; font-size:15px; text-decoration:none; }
+  .btn-primary { background:var(--green); color:#fff; }
+  .btn-primary:hover { background:var(--green-ink); }
+  .btn-ghost { border:1px solid var(--line); color:var(--ink); background:#fff; }
+  .links { margin-top:28px; font-size:14px; }
+  .links a { color:var(--green-ink); margin:0 8px; }
+</style>
+</head>
+<body>
+<header><a href="/">STUDIO MOHAR</a></header>
+<main>
+  <div class="box">
+    <div class="code">Error 404</div>
+    <h1>We couldn't find that page</h1>
+    <p>The link may be old or the page has moved. Pick a product, design your own, or get a price in seconds.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/all_products/">Shop all products</a>
+      <a class="btn btn-ghost" href="/design-lab/">Start designing</a>
+    </div>
+    <div class="links">
+      <a href="/">Home</a> · <a href="/#instant-quote">Instant quote</a> · <a href="/contact_support/">Contact us</a>
+    </div>
+  </div>
+</main>
+</body>
+</html>
