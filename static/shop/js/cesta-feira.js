@@ -342,7 +342,7 @@ function updateTotalValue() {
     $("#discount_amo").val("0");
 
     // Check if coupon exists → apply
-    const couponCode = $('#coupon').val().trim();
+    const couponCode = ($('#coupon').val() || '').trim();   // no coupon box on the cart page
     if (couponCode && $(".basket-product").length > 0) {
         CouponApplie(subtotal, ship_cost, tax);   // ← pass subtotal + fixed costs
     }
@@ -350,7 +350,7 @@ function updateTotalValue() {
 
 function CouponApplie(subtotal, ship_cost, tax) {
     const csrftoken = $("input[name='csrfmiddlewaretoken']").val();
-    const coupon    = $('#coupon').val().trim();
+    const coupon    = ($('#coupon').val() || '').trim();
 
     if (!coupon) return;
 

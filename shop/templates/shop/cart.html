@@ -10,7 +10,7 @@
 
     {% comment %} <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script> {% endcomment %}
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jStorage/0.4.12/jstorage.min.js"></script>
-    <script src="{% static 'shop/js/cesta-feira.js'%}?v=20261129"></script>
+    <script src="{% static 'shop/js/cesta-feira.js'%}?v=20261129b"></script>
     <script src="{% static 'shop/js/cesta-feira.min.js'%}?v=20261129"></script>
     <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
 
@@ -2867,7 +2867,7 @@ align-items: center;
           {% if i.personal_image %}<p class="cart-shop-design">Your photo: <a href="{{ i.personal_image.url }}" target="_blank" rel="noopener">view</a></p>{% endif %}
           <p>Sizes:</p>
           {% for cart_item in i.cart_items.all %}
-            <p>{{ cart_item.size }} ({{ cart_item.quantity }}) x C${{ cart_item.unit_price }} = C${{ cart_item.total_price }}</p>
+            <p>{{ cart_item.size }} ({{ cart_item.quantity }}) x C${{ cart_item.unit_price|floatformat:2 }} = C${{ cart_item.total_price|floatformat:2 }}</p>
             {% if cart_item.personalization %}<p class="cart-shop-design cart-personalization">{{ cart_item.personalization_display }}</p>{% endif %}
           {% empty %}
             <p>No sizes added</p>
@@ -2923,7 +2923,7 @@ align-items: center;
           <div class="item-qty" bis_skin_checked="1">Qty. {{ i.total_qty }}</div>
         </div>
         <div class="subtotal" data-item-total-value="{{ i.total_price }}" bis_skin_checked="1">
-          C${{ i.total_price }}
+          C${{ i.total_price|floatformat:2 }}
         </div>
       </div>
     </div>
