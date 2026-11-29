@@ -723,7 +723,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
 
     {% for i in mockup_products|slice:":1" %}
-    <img src="/media/{{i.customize_mockup_template.MockUp_Fornt_Image}}" id="mai_product_img" alt="">
+    {# No src when the product has no mockup/blank image: src="/media/" was a 404 on every page #}
+    <img {% if i.customize_mockup_template.MockUp_Fornt_Image %}src="/media/{{i.customize_mockup_template.MockUp_Fornt_Image}}"{% elif i.blank_image %}src="/media/{{i.blank_image}}"{% endif %} id="mai_product_img" alt="">
     {% endfor %}
 
     <!-- Color Selection -->
@@ -780,6 +781,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 <span class="quote-size-label">5XL</span>
                 <input type="number" class="quote-size-input" id="size5XL" min="0" value="0">
                 <span class="quote-size-price" id="price5XL"></span>
+            </div>
+            <div class="quote-size-item" data-size="6XL">
+                <span class="quote-size-label">6XL</span>
+                <input type="number" class="quote-size-input" id="size6XL" min="0" value="0">
+                <span class="quote-size-price" id="price6XL"></span>
             </div>
             <!-- One-size products (e.g. Canvas Tote); shown only when the product has it -->
             <div class="quote-size-item" data-size="OS" style="display:none;">
@@ -1273,6 +1279,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     let selectedColorName = null;
     let currentProductAttributes = [];
     let currentQuoteData = {};
+    // Every size box of the quote (ids sizeXS ... size6XL, sizeOS), in screen order
+    const QUOTE_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL', 'OS'];
+    // Quote-data sends the product-page labels ("One size"); the quote box is "OS"
+    function quoteSizeKey(label) {
+        var s = String(label || '').trim();
+        return /^one\s*size$/i.test(s) ? 'OS' : s;
+    }
+    function round2(n) { return Math.round(n * 100) / 100; }
 
     // Initialize the popup
     function initializePopup() {
@@ -1323,7 +1337,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             qp.colors.forEach(function (c) {
                 c.sizes.forEach(function (z) {
                     currentProductAttributes.push({
-                        color_name: c.name, color_code: c.hex, color_id: String(c.id), size: z.label,
+                        color_name: c.name, color_code: c.hex, color_id: String(c.id), size: quoteSizeKey(z.label),
                         price: z.price, is_promo: c.is_promo, promo: c.is_promo ? qp.promoPct : 0, photo: c.photo
                     });
                 });
@@ -1423,7 +1437,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     // Update available sizes based on selected color
     function updateAvailableSizes() {
-        const sizes = ['XS','S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', 'OS'];
+        const sizes = QUOTE_SIZES;
         
         // Get attributes for selected color
         const colorAttributes = currentProductAttributes.filter(
@@ -1475,7 +1489,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     // Get total quantity
     function getTotalQuantity() {
-        const sizes = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', 'OS'];
+        const sizes = QUOTE_SIZES;
         let total = 0;
         sizes.forEach(size => {
             const input = document.getElementById('size' + size);
@@ -1528,7 +1542,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
         // Calculate subtotal by iterating through each size
         let subtotal = 0;
-        const sizes = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', 'OS'];
+        const sizes = QUOTE_SIZES;
         
         sizes.forEach(size => {
             const input = document.getElementById('size' + size);
@@ -1563,9 +1577,19 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             }
         }
 
-        // Apply discount
-        const discountAmount = subtotal * (applicableDiscount / 100);
-        const total = subtotal - discountAmount;
+        // Apply discount per piece and round each piece to cents before x qty, the same way
+        // as the product page, Design Lab and cart (unrounded it could be C$0.02 off)
+        let total = 0;
+        sizes.forEach(size => {
+            const input = document.getElementById('size' + size);
+            const qty = input && !input.disabled ? parseInt(input.value) || 0 : 0;
+            if (qty > 0) {
+                const piece = (getPriceForColorAndSize(selectedColor, size) + customCost) * (1 - applicableDiscount / 100);
+                total += qty * round2(piece);
+            }
+        });
+        total = round2(total);
+        const discountAmount = round2(subtotal - total);
         const averagePricePerShirt = total / totalQuantity;
 
         // Store quote data
@@ -1609,7 +1633,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         // Get average base price from current selection
         let totalBasePrice = 0;
         let itemCount = 0;
-        const sizes = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', 'OS'];
+        const sizes = QUOTE_SIZES;
         
         sizes.forEach(size => {
             const input = document.getElementById('size' + size);
@@ -1690,7 +1714,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         let url = '/design-lab/?product=' + encodeURIComponent(productId);
         if (attr && attr.color_id) url += '&color=' + encodeURIComponent(attr.color_id);
         const sizes = [];
-        ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', 'OS'].forEach(size => {
+        QUOTE_SIZES.forEach(size => {
             const input = document.getElementById('size' + size);
             const qty = input && !input.disabled ? parseInt(input.value) || 0 : 0;
             // The Design Lab knows the one-size option by its full name, not "OS"
