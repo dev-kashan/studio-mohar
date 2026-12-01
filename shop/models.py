@@ -1378,9 +1378,8 @@ class GuestCart(models.Model):
         return self.has_personalization() or len(self._lines()) > 1
 
     def has_several_sizes(self):
-        """Checkout shows no texts, so its "Price per size" is only useful when the sizes
-        cost differently (with one price, the chips + "C$x each" already say it all)."""
-        return len({round(float(line.unit_price), 2) for line in self._lines()}) > 1
+        """Checkout "Price per size": shown for 2+ sizes (one size: "C$x each" already says it all)."""
+        return len(self.size_summary()) > 1
 
 
 
