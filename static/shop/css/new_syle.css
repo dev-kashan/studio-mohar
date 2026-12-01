@@ -3183,6 +3183,22 @@ input[type=number] {
 #your-order ~ hr { margin: 16px 0; }
 #your-order ~ .custom-shipping-options { margin-top: 0 !important; }
 
+/* Checkout with many items: the list scrolls inside a box, so Shipping type and
+   the order total stay close (client, Dec 2026). The script in checkout.html adds the hint. */
+#your-order {
+    display: block; max-height: 420px; overflow-y: auto; overscroll-behavior: contain;
+    padding-right: 4px; scrollbar-width: thin; scrollbar-color: #C9CEC4 transparent;
+}
+#your-order.is-scrolling {   /* soft fade at the bottom while there is more below */
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+.cl-scroll-hint { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--sm-muted); text-align: center; }
+.cl-count { font-weight: 400; color: var(--sm-muted); }
+@media (max-width: 991px) {
+    #your-order { max-height: 340px; }
+}
+
 /* Checkout sidebar is narrow: smaller photo */
 #your-order .basket-product { padding: 12px; }
 #your-order .basket-product .item { gap: 12px; }

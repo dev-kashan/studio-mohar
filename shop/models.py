@@ -1377,6 +1377,11 @@ class GuestCart(models.Model):
         """The per-piece lines are worth opening only with texts or more than one line."""
         return self.has_personalization() or len(self._lines()) > 1
 
+    def has_several_sizes(self):
+        """Checkout shows no texts, so its "Price per size" is only useful when the sizes
+        cost differently (with one price, the chips + "C$x each" already say it all)."""
+        return len({round(float(line.unit_price), 2) for line in self._lines()}) > 1
+
 
 
 class GuestCartItem(models.Model):

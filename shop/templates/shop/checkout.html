@@ -2997,7 +2997,7 @@ span.grand_total_rs {
 						<div class="order-details">
 							<!-- Order Widget -->
 							<div class="single-widget">
-								<h2>CART    ITEMS</h2>
+								<h2>CART    ITEMS <span class="cl-count">({{ cart_items|length }})</span></h2>
                 
               <div class="main_coupon" id="coupon_input_main">
                 <div class="main_coupon_inp">
@@ -3043,14 +3043,14 @@ span.grand_total_rs {
           <!-- Compact summary (client, Dec 2026): size chips + price each; the per-size lines fold below -->
           <div class="cl-sizes" aria-label="Sizes">{% for s in i.size_summary %}<span class="cl-size"><b>{{ s.label }}</b> {{ s.qty }}</span>{% endfor %}</div>
           <p class="cl-each">{{ i.price_each_display }}</p>
-          {% if i.show_lines %}<details class="cl-lines"><summary>Price per size</summary>{% else %}<div class="cl-lines" hidden>{% endif %}
+          {% if i.has_several_sizes %}<details class="cl-lines"><summary>Price per size</summary>{% else %}<div class="cl-lines" hidden>{% endif %}
           <p>Sizes:</p>
           {% for cart_item in i.cart_items.all %}
             <p>{{ cart_item.size }} ({{ cart_item.quantity }}) x C${{ cart_item.unit_price|floatformat:2 }} = C${{ cart_item.total_price|floatformat:2 }}</p>
           {% empty %}
             <p>No sizes added</p>
           {% endfor %}
-          {% if i.show_lines %}</details>{% else %}</div>{% endif %}
+          {% if i.has_several_sizes %}</details>{% else %}</div>{% endif %}
         </div>
 
         <div class="remove" bis_skin_checked="1">
@@ -3364,7 +3364,27 @@ document.getElementById('pay').addEventListener('click', function (e) {
   form.submit();
 });
 
-
+/* Many cart items (client, Dec 2026): the item list is a scroll box (CSS: #your-order).
+   When it has more than fits, a "Scroll to see all N items" hint shows under it. */
+(function () {
+  var list = document.getElementById('your-order');
+  if (!list) return;
+  var hint = document.createElement('p');
+  hint.className = 'cl-scroll-hint';
+  hint.hidden = true;
+  list.after(hint);
+  function check() {
+    var more = list.scrollHeight > list.clientHeight + 4;
+    var atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 4;
+    list.classList.toggle('is-scrolling', more && !atEnd);
+    hint.hidden = !more;
+    hint.textContent = 'Scroll to see all ' + list.querySelectorAll('.basket-product').length + ' items';
+  }
+  list.addEventListener('scroll', check, { passive: true });
+  window.addEventListener('resize', check);
+  list.addEventListener('toggle', check, true);   // a "Price per size" opened or closed
+  check();
+})();
 
 </script>
 
