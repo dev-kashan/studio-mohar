@@ -12,7 +12,7 @@
 
     {% comment %} <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script> {% endcomment %}
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jStorage/0.4.12/jstorage.min.js"></script>
-    <script src="{% static 'shop/js/cesta-feira.js'%}?v=20261129b"></script>
+    <script src="{% static 'shop/js/cesta-feira.js'%}?v=20261201"></script>
     <script src="{% static 'shop/js/cesta-feira.min.js'%}?v=20261129"></script>
     <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
 
@@ -36,22 +36,22 @@
     <script src="{% static 'shop/js/onepage-nav.min.js'%}"></script>
     <script src="{% static 'shop/js/easing.js'%}"></script>
     <script src="{% static 'shop/js/active.js'%}"></script>
-<link href="{% static 'shop/css/style4.css'%}" rel="stylesheet" type="text/css" media="all">
-    <link href="{% static 'shop/css/bootstrap.css'%}" rel="stylesheet" type="text/css" media="all">
-    <link href="{% static 'shop/css/style.css'%}" rel="stylesheet" type="text/css" media="all">
-    <link rel="stylesheet" href="{% static 'shop/css/slider.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/magnific-popup.min.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/font-awesome.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/themify-icons.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/niceselect.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/animate.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/flex-slider.min.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/owl-carousel.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/slicknav.min.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/slicknav.min.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/reset.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/responsive.css'%}">
-    <link rel="stylesheet" href="{% static 'shop/css/toast.css'%}">
+<link href="{% static 'shop/css/style4.css'%}?v=20261201" rel="stylesheet" type="text/css" media="all">
+    <link href="{% static 'shop/css/bootstrap.css'%}?v=20261201" rel="stylesheet" type="text/css" media="all">
+    <link href="{% static 'shop/css/style.css'%}?v=20261201" rel="stylesheet" type="text/css" media="all">
+    <link rel="stylesheet" href="{% static 'shop/css/slider.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/magnific-popup.min.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/font-awesome.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/themify-icons.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/niceselect.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/animate.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/flex-slider.min.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/owl-carousel.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/slicknav.min.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/slicknav.min.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/reset.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/responsive.css'%}?v=20261201">
+    <link rel="stylesheet" href="{% static 'shop/css/toast.css'%}?v=20261201">
     <script src="https://js.stripe.com/v3/"></script>
 
 <style>
@@ -3181,7 +3181,7 @@ $(document).ready(function () {
 
     let postal = $('#zip_code').val().trim().toUpperCase();
     let shippingType = $('input[name="shipping_type"]:checked').val();
-    let subtotal = parseFloat($('#subtotal-value').text()) || 0;
+    let subtotal = smNum($('#subtotal-value').text());   // shown with commas, e.g. 5,200.00
 
     let shipping = provinceCharge;
     let isFreeBase = false;
@@ -3266,18 +3266,18 @@ $(document).ready(function () {
   // --- Helpers ---
   function finalizeShipping(subtotal, shipping, taxRate, waitSaveDiscountAmount = 0) {
     const taxAmount = subtotal * (taxRate / 100);
-    let discount = parseFloat($('#dis_display').text().replace('C$', '')) || 0;
+    let discount = smNum($('#dis_display').text());
     console.log('discount', discount)
     const total = subtotal + shipping + taxAmount + discount - waitSaveDiscountAmount ;
 
     // Update UI
-    $('#shipping_cost_display').text(`C$${shipping.toFixed(2)}`);
+    $('#shipping_cost_display').text(`C$${smMoney(shipping)}`);
     $('#delivery_cost_inp').val(shipping.toFixed(2));
 
-    $('#tax_display').text(`C$${taxAmount.toFixed(2)}`);
+    $('#tax_display').text(`C$${smMoney(taxAmount)}`);
     $('#tax_amount_inp').val(taxAmount.toFixed(2));
 
-    $('#basket-total').text(total.toFixed(2));
+    $('#basket-total').text(smMoney(total));
     $('#grand_total_inp').val(total.toFixed(2));
 
     // --- Handle Wait & Save discount row ---
@@ -3291,13 +3291,13 @@ $(document).ready(function () {
 
         
             <label class="custom-cost-label">Wait & Save Discount:</label>
-            <span>- C$${waitSaveDiscountAmount.toFixed(2)}</span>
+            <span>- C$${smMoney(waitSaveDiscountAmount)}</span>
 
             </div>
           
         `);
       } else {
-        discountRow.find('.value').text(`- C$${waitSaveDiscountAmount.toFixed(2)}`);
+        discountRow.find('.value').text(`- C$${smMoney(waitSaveDiscountAmount)}`);
       }
     } else {
       discountRow.remove();

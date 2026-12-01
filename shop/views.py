@@ -27,6 +27,7 @@ from django.core import serializers
 from .cate_context import category_context
 from django.db.models import Count, Q
 from django.db.models import Case, When, F  # shop design price sorting (discount price)
+from django.db.models import Prefetch  # Instant Quote: no per-variation data in every page's HTML
 from django.db import transaction
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
@@ -273,6 +274,23 @@ def service_page(request, slug=None, service=None):
         'page_html': service.uploaded_html(),   # "Upload HTML" from the admin replaces the sections
     })
 
+def _notify_team(subject, body, recipients=None, reply_to=None):
+    """Short notification email to the team (hello@mohar.ca via settings.*_EMAILS).
+    Never raises: the submission is already saved, a mail problem must not break the page."""
+    try:
+        EmailMultiAlternatives(
+            subject=subject, body=body, from_email=settings.DEFAULT_FROM_EMAIL,
+            to=list(recipients or getattr(settings, 'SALES_EMAILS', [])) or [settings.DEFAULT_FROM_EMAIL],
+            reply_to=[reply_to] if reply_to else None,
+        ).send()
+    except Exception as exc:
+        print(f'Team notification "{subject}" not sent: {exc}')
+
+
+# Thank-you text after the Contact sales / Contact support forms (client, Dec 2026)
+CONTACT_THANKS = "Thank you for reaching out. Our team will be in touch shortly."
+
+
 def contact_sales(request):
     products = Product.objects.all()
     if request.method == "POST":
@@ -286,7 +304,7 @@ def contact_sales(request):
         image = request.FILES.get('image', None)
 
         # Save to DB
-        ContactSales.objects.create(
+        sale = ContactSales.objects.create(
             name=name,
             product=product,
             phone=phone,
@@ -296,10 +314,15 @@ def contact_sales(request):
             file=image,
             quantity=quantity,
         )
-        # No emails are sent from this form any more - the submission is
-        # only saved and can be read in the admin panel (Contact Sales).
+        # Team notification (like the inspo form): who wrote + link to the full entry in the admin
+        _notify_team(
+            f'New Contact Sales form from {name}',
+            f'Name: {name}\nEmail: {email}\nPhone: {phone}\nCompany: {compony_name}\n'
+            f'Product: {product}\nQuantity: {quantity}\n\nMessage:\n{message_text}\n\n'
+            f'Open in admin: {request.build_absolute_uri(f"/admin/shop/contactsales/{sale.pk}/change/")}',
+            settings.SALES_EMAILS, reply_to=email)
 
-        messages.success(request, "Your Details have been Successfully Submitted. Thank You!")
+        messages.success(request, CONTACT_THANKS)
         return redirect("/")
 
     return render(request, 'shop/contact_sales.html', {'products': products})
@@ -399,8 +422,13 @@ def contact_support(request):
         # quantity = request.POST['quantity']
         image = request.FILES.get('image', None)
 
+        # Message is required (client, Dec 2026). The form's `required` stops an empty one in the
+        # browser; this only catches a message of just spaces - back to the form, nothing saved.
+        if not message_text.strip():
+            return redirect("/contact_support/")
+
         # Save to DB
-        ContactSupport.objects.create(
+        support = ContactSupport.objects.create(
             name=name,
             phone=phone,
             order_id=Order_ID,
@@ -410,10 +438,14 @@ def contact_support(request):
             file=image,
             # quantity=quantity,
         )
-        # No emails are sent from this form any more - the submission is
-        # only saved and can be read in the admin panel (Contact Support).
+        _notify_team(
+            f'New Contact Support form from {name}',
+            f'Name: {name}\nEmail: {email}\nPhone: {phone}\nOrder ID: {Order_ID}\nCompany: {compony_name}\n\n'
+            f'Message:\n{message_text}\n\n'
+            f'Open in admin: {request.build_absolute_uri(f"/admin/shop/contactsupport/{support.pk}/change/")}',
+            settings.SUPPORT_EMAILS, reply_to=email)
 
-        messages.success(request, "Your Details have been Successfully Submitted. Thank You!")
+        messages.success(request, CONTACT_THANKS)
         return redirect("/")
 
     return render(request, 'shop/contact_support.html')
@@ -427,8 +459,10 @@ def index(request):
 
 
     # Homepage "Our Products" shows the first 3: lowest style order first, mixed across categories
+    # (variations prefetched as an empty list: the Instant Quote reads them from /quote-data/ - see cate_context.py)
     mockup_products = (Product.objects.filter(product_type='custom', live=True, categories__active=True)
-                       .order_by('display_order', 'categories__display_order', 'product_id'))
+                       .order_by('display_order', 'categories__display_order', 'product_id')
+                       .prefetch_related(Prefetch('productattribute_set', queryset=ProductAttribute.objects.none())))
     # print(MyCategory,"cacaca")
 
 
@@ -1009,16 +1043,26 @@ def stripe_success(request):
 
     html_message = render_to_string('shop/order_confirmation_mail.html', params_email)
 
-    admin_emails = settings.ORDER_EMAILS + [order.email]
-
     plain_message = strip_tags(html_message)
+    # Customer only (client, Dec 2026); the team gets its own notification below
     send_mail(
-        'Order Confirmation',
+        'We’ve Received Your Order | Studio Mohar',
         plain_message,
         DEFAULT_FROM_EMAIL,
-        admin_emails,
+        [order.email],
         html_message=html_message
     )
+    # Team notification with the full order details (same layout the customer gets)
+    try:
+        send_mail(
+            f'New order #{order.Order_number} from {order.name} - {symbol}{order.total}',
+            plain_message,
+            DEFAULT_FROM_EMAIL,
+            settings.ORDER_EMAILS,
+            html_message=html_message
+        )
+    except Exception as exc:
+        print(f'Order {order.Order_number}: team notification not sent: {exc}')
 
 
 
@@ -1748,8 +1792,7 @@ def save_design(request):
             subject,
             text_content,
             settings.DEFAULT_FROM_EMAIL,  # sender account from .env
-            [email] + settings.DESIGN_SAVED_EMAILS,
-            reply_to=[email],  # optional
+            [email],  # customer only (client, Dec 2026) - the team gets the short note below
         )
         msg.attach_alternative(html_content, "text/html")
         # Design is already saved; an SMTP hiccup must not block add-to-cart
@@ -1757,6 +1800,9 @@ def save_design(request):
             msg.send()
         except Exception as e:
             print("save_design email failed:", e)
+        _notify_team(f'Design saved by {email}',
+                     f'Design name: {name}\nEmail: {email}\nDesign ID: {design.uid}\nProduct: {get_product}',
+                     settings.DESIGN_SAVED_EMAILS, reply_to=email)
 
         return JsonResponse({"success": True, 'uid':design.uid})
     return JsonResponse({"success": False}, status=400)
@@ -1812,6 +1858,9 @@ def load_design(request, uid):
         'filter_color': filter_color,
         # 👉 Add saved JSON here
         'saved_design': design,
+        # The site-wide context gives a light list (no variations, see cate_context.py);
+        # this old editor reads productattribute_set, so it gets the full list.
+        'mockup_products': Product.objects.filter(product_type='custom', live=True),
     }
 
     return render(request, 'shop/customizeEditor.html', params)
@@ -2046,7 +2095,7 @@ def add_to_cart_shop_design(request):
         return JsonResponse({"success": False, "error": "Please choose a colour."}, status=400)
 
     # Sizes available for this colour on the base product
-    color_attrs = ProductAttribute.objects.filter(product=design.base_product, color=design_color.color).select_related("size")
+    color_attrs = ProductAttribute.objects.filter(product=design.base_product, color=design_color.color, live=True).select_related("size")
     sizes_available = {a.size.Size_name for a in color_attrs if a.size}
     product_attr = color_attrs.first()
     if not product_attr:
@@ -2316,7 +2365,7 @@ def _shop_listing(request, occasion=None):
         Color.objects.filter(shopdesigncolor__design__in=base).distinct().order_by('color_name')
     )
     size_options = list(
-        ProductAttribute.objects.filter(product__shop_designs__in=base, size__isnull=False)
+        ProductAttribute.objects.filter(product__shop_designs__in=base, size__isnull=False, live=True)
         .values_list('size__Size_name', flat=True).distinct().order_by('size__order', 'size__id')
     )
     size_options = list(dict.fromkeys(size_options))  # keep order, drop repeats
@@ -2365,7 +2414,7 @@ def shop_design_detail(request, slug):
 
     # Sizes per colour, from the base product's variations
     sizes_by_color = {}
-    for a in ProductAttribute.objects.filter(product=design.base_product, size__isnull=False).select_related('size').order_by('size__order', 'size__id'):
+    for a in ProductAttribute.objects.filter(product=design.base_product, size__isnull=False, live=True).select_related('size').order_by('size__order', 'size__id'):
         sizes = sizes_by_color.setdefault(a.color_id, [])
         if a.size.Size_name not in sizes:
             sizes.append(a.size.Size_name)
@@ -2459,7 +2508,7 @@ def _design_lab_products():
 
 def _product_colors(product):
     """Colours of a product, in admin order: [{id, name, hex, family, is_promo, photos, attr_id, sizes}]"""
-    attrs = (ProductAttribute.objects.filter(product=product, color__isnull=False)
+    attrs = (ProductAttribute.objects.filter(product=product, color__isnull=False, live=True)  # live=False variations are hidden
              .select_related('color', 'color__family', 'size').order_by('id'))
     photos = {pc.color_id: pc for pc in product.color_photos.all()}
     extras = list(product.photos.all())
@@ -2562,6 +2611,8 @@ def category_styles(request, cat_slug):
             'fabric': p.fabric_composition or strip_tags(p.short_desc or '')[:90],
             'swatches': colors[:5],
             'more': max(0, len(colors) - 5),
+            # "3 on promo" badge: colours ticked "Is promo" in the admin (shown even at 0% promo)
+            'promo': sum(1 for c in colors if c['is_promo']),
         })
 
     # Families come from the admin (08.1 Color Families); only the ones these styles use are shown
@@ -2692,10 +2743,17 @@ def inspo_request(request):
             team.attach(os.path.basename(req.image.name), req.image.read(), getattr(image, 'content_type', None))
             req.image.close()
         team.send()
+        # Customer confirmation - wording from the client (Dec 2026). The form has no name field,
+        # so it opens with "Hi there," instead of the first name.
         EmailMultiAlternatives(
-            subject='We got your idea - Studio Mohar',
-            body=(f'Hi,\n\nThanks for sending us your idea. Our art team will make a free mockup and email it to you.\n\n'
-                  f'Your idea:\n{description}\n\nStudio Mohar'),
+            subject='We’ve Received Your Design Inspiration!',
+            body=('Hi there,\n\n'
+                  'Thank you for sharing your inspiration with Studio Mohar.\n\n'
+                  "We've received your reference and look forward to exploring how we can bring your vision to life. "
+                  'Our team will review the details and be in touch shortly with the next steps.\n\n'
+                  'If you have a preferred garment, quantity, or timeline, feel free to share those with us.\n\n'
+                  'We look forward to creating something together.\n\n'
+                  'The Studio Mohar Team'),
             from_email=settings.DEFAULT_FROM_EMAIL,
             to=[email],
         ).send()
@@ -3181,8 +3239,7 @@ def design_lab_save(request):
             'Your Design is Saved | Studio Mohar',
             f'Your design is saved! Continue editing here: {link}',
             settings.DEFAULT_FROM_EMAIL,
-            [email] + list(getattr(settings, 'DESIGN_SAVED_EMAILS', [])),
-            reply_to=[email],
+            [email],  # customer only (client, Dec 2026) - the team gets the short note below
         )
         msg.attach_alternative(render_to_string('shop/emails/design_saved.html', {
             'product': product, 'mockup': product.customize_mockup_template, 'link': link,
@@ -3190,6 +3247,9 @@ def design_lab_save(request):
         msg.send()
     except Exception as exc:
         print(f'Design Lab save {design.uid}: email not sent: {exc}')
+    _notify_team(f'Design saved by {email}',
+                 f'Design name: {name}\nEmail: {email}\nDesign ID: {design.uid}\nProduct: {product}',
+                 getattr(settings, 'DESIGN_SAVED_EMAILS', []), reply_to=email)
 
     return JsonResponse({'success': True, 'uid': str(design.uid), 'cart_url': '/cart/' if cart else '',
                          'cart_count': _cart_count(request)})
@@ -3259,7 +3319,13 @@ def _cart_count(request):
 # =====================================================================
 def quote_data(request):
     """Only the colours the Design Lab can show (with photos or a mockup): a colour the quote
-    offered but the Design Lab didn't have made 'Add Your Design' lose the quantities."""
+    offered but the Design Lab didn't have made 'Add Your Design' lose the quantities.
+    Cached for 2 minutes (client: pages with the quote were slow), so admin price changes
+    show in the quote within 2 minutes."""
+    from django.core.cache import cache
+    cached = cache.get('quote_data_v1')
+    if cached is not None:
+        return JsonResponse(cached)
     pricing = _dl_pricing()
     products = {}
     for p in (_design_lab_products().select_related('customize_mockup_template')
@@ -3277,4 +3343,6 @@ def quote_data(request):
                 'sizes': [{'label': z['label'], 'name': z['name'], 'price': z['price']} for z in c['sizes']],
             } for c in style['colors']],
         }
-    return JsonResponse({'products': products, 'pricing': pricing})
+    data = {'products': products, 'pricing': pricing}
+    cache.set('quote_data_v1', data, 120)
+    return JsonResponse(data)

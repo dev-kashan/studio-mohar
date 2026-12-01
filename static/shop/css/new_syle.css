@@ -2380,9 +2380,11 @@ input[type=number] {
     color: var(--sm-ink);
 }
 .smh-inner {
-    max-width: 1280px;
+    /* Full width (client, Dec 2026): on big screens a 1280px box put the logo "in the middle"
+       while the page content starts at the left edge. Side padding matches the homepage hero. */
+    max-width: none;
     margin: 0 auto;
-    padding: 12px 24px;
+    padding: 12px 60px;
     display: flex;
     align-items: center;
     gap: 24px;
@@ -2627,6 +2629,21 @@ input[type=number] {
 .smh-mobile .close-btn { color: #000000; font-family: var(--sm-sans); line-height: 1.6; background-color: transparent; }
 .smh-mobile ul.mobile-nav-links { flex: 1; height: auto; overflow: auto; padding: 0; margin: 0; }
 .smh-mobile .mobile-nav-links > li { margin: 0; padding: 0; border-bottom: 1px solid var(--sm-line); }
+
+/* ---------- Menu order (client, Dec 2026): Custom merch, Instant quote, Shop designs, Learn ----------
+   Done with CSS `order` so the menu HTML (and its Django loops) stays exactly as it was.
+   HTML order is: 1 Shop designs, 2 Custom merch, 3 Instant quote, 4 Learn (+ 5 My designs on mobile). */
+.smh-menu > li:nth-child(2) { order: 1; }   /* Custom merch */
+.smh-menu > li:nth-child(3) { order: 2; }   /* Instant quote */
+.smh-menu > li:nth-child(1) { order: 3; }   /* Shop designs */
+.smh-menu > li:nth-child(4) { order: 4; }   /* Learn */
+.smh-mobile ul.mobile-nav-links { display: flex; flex-direction: column; }
+.smh-mobile .mobile-nav-links > li { flex-shrink: 0; }
+.smh-mobile .mobile-nav-links > li:nth-child(2) { order: 1; }   /* Custom merch */
+.smh-mobile .mobile-nav-links > li:nth-child(3) { order: 2; }   /* Instant quote */
+.smh-mobile .mobile-nav-links > li:nth-child(1) { order: 3; }   /* Shop designs */
+.smh-mobile .mobile-nav-links > li:nth-child(4) { order: 4; }   /* Learn */
+.smh-mobile .mobile-nav-links > li:nth-child(5) { order: 5; }   /* My designs */
 .smh-mobile .mobile-nav-links > li > a,
 .smh-mobile .mobile-dropdown > .dropdown-toggle {
     display: flex;
@@ -3506,6 +3523,30 @@ html, body { overflow-x: clip; }
 }
 @media (prefers-reduced-motion: reduce) {
     .pl-cat-media img, .pl-style-media img { transition: none; }
+}
+
+/* ---------- Style cards: promo badge + clickable colour dots (client, Dec 2026) ---------- */
+.pl-promo-badge {
+    position: absolute; top: 10px; left: 10px; z-index: 2;
+    padding: 3px 10px; border-radius: 999px;
+    background: #5C9E3A; color: #FFFFFF;
+    font-size: 12px; font-weight: 700; line-height: 1.5; white-space: nowrap;
+    pointer-events: none;
+}
+.pl-style-card .pl-dot { cursor: pointer; transition: transform .15s ease; }
+.pl-style-card .pl-dot:hover { transform: scale(1.15); }
+.pl-style-card .pl-dot.is-on { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3px var(--sm-ink); }
+.pl-style-card .pl-dot:focus-visible { outline: 2px solid var(--sm-green); outline-offset: 2px; }
+/* Picking a colour (or pointing at the dots) shows the colour photo, not the hover image */
+.pl-style-card.is-picked .pl-hover-img,
+.pl-style-card:has(.pl-style-swatches:hover) .pl-hover-img { opacity: 0 !important; }
+.pl-style-card.is-picked .pl-style-media img:not(.pl-hover-img),
+.pl-style-card:has(.pl-style-swatches:hover) .pl-style-media img:not(.pl-hover-img) { opacity: 1 !important; }
+@media (max-width: 575px) {
+    .pl-promo-badge { top: 6px; left: 6px; font-size: 11px; padding: 2px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pl-style-card .pl-dot { transition: none; }
 }
 
 

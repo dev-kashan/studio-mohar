@@ -1052,6 +1052,8 @@ class ProductAttribute(models.Model):
     video_URL = models.CharField(max_length=255, default='' , blank=True , null=True)
     selected = models.BooleanField(default=True)
     select_for_color = models.CharField(max_length=50, default='' , blank=True , null=True)
+    # Untick to hide this one variation (colour + size) from the site without deleting it
+    live = models.BooleanField(default=True, help_text="Untick to hide this colour/size from the website")
 
     # def save(self, *args, **kwargs):
     #     if self.selected == True:

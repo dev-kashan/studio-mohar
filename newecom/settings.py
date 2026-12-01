@@ -91,6 +91,9 @@ DESIGN_SAVED_EMAILS = [NOTIFY_EMAIL]
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800   # 50 MB
 FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800   # 50 MB
+# Admin: a product with many variations sends ~12 form fields per variation. Django's default
+# (1000 fields) blocked saving big products; this allows about 10,000 variations per product.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 150000
 
 
 

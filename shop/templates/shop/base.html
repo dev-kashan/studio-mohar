@@ -10,11 +10,38 @@
     <!-- End Google Tag Manager -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        /* ===== MONEY FORMAT (client, Dec 2026: "5,200 instead of 5200" in cart + Instant Quote) =====
+           smMoney(5200)            -> "5,200.00"  (display only - never put it in an <input> value)
+           smNum("C$5,200.00")      -> 5200        (read a displayed amount back as a number)
+           smGroupMoney(element)    -> adds commas to "C$5200.00" texts already on the page */
+        window.smMoney = function (n) {
+            return (Number(n) || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        };
+        window.smNum = function (text) {
+            return parseFloat(String(text == null ? '' : text).replace(/[^0-9.\-]/g, '')) || 0;
+        };
+        window.smGroupMoney = function (root) {
+            if (!root) return;
+            var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), node;
+            while ((node = walker.nextNode())) {
+                if (/\d{4,}\.\d\d/.test(node.nodeValue)) {
+                    node.nodeValue = node.nodeValue.replace(/(\d{4,})(\.\d\d)/g, function (m, whole, dec) {
+                        return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + dec;
+                    });
+                }
+            }
+        };
+        // Cart + checkout item rows ("Large (1200) x C$5.50 = C$6600.00") are written by the server
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.product-details').forEach(window.smGroupMoney);
+        });
+    </script>
     {% block head %}
     {% endblock head %}
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/static/shop/css/new_syle.css">
+    <link rel="stylesheet" href="/static/shop/css/new_syle.css?v=20261201">
     <!-- Fonts for the new header / Shop pages (Inter text, Playfair Display headings) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -965,7 +992,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <ul class="smh-menu">
                 <!-- Shop designs (ready-made designs by occasion) -->
                 <li class="smh-item smh-has-panel">
-                    <button type="button" class="smh-link is-strong" aria-expanded="false" aria-controls="smhShopPanel">Shop designs &#9662;</button>
+                    <button type="button" class="smh-link" aria-expanded="false" aria-controls="smhShopPanel">Shop designs &#9662;</button>
                     <div class="smh-panel smh-panel-shop" id="smhShopPanel">
                         <div class="smh-cols">
                             <div>
@@ -1464,7 +1491,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 sizeInput.disabled = false;
                 const price = availableSizes.get(size);
                 if (priceLabel) {
-                    priceLabel.textContent = `C$${parseFloat(price).toFixed(2)}`;
+                    priceLabel.textContent = `C$${smMoney(price)}`;
                 }
             } else {
                 // Size not available for this color
@@ -1612,8 +1639,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         };
 
         // Update result display
-        document.getElementById('resultPrice').textContent = `C$${averagePricePerShirt.toFixed(2)} each`;
-        document.getElementById('resultTotal').textContent = `Total C$${total.toFixed(2)}`;
+        document.getElementById('resultPrice').textContent = `C$${smMoney(averagePricePerShirt)} each`;
+        document.getElementById('resultTotal').textContent = `Total C$${smMoney(total)}`;   // 45,500.00
 
         // Update bulk pricing table
         generateBulkPricingTable();
@@ -1680,8 +1707,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             const row = document.createElement('tr');
             row.innerHTML = `
                 <td>${qtyDisplay}</td>
-                <td>C$${discountedPrice.toFixed(2)}</td>
-                <td>${b.max === Infinity ? '-' : `C$${total.toFixed(2)}`}</td>
+                <td>C$${smMoney(discountedPrice)}</td>
+                <td>${b.max === Infinity ? '-' : `C$${smMoney(total)}`}</td>
             `;
             tableBody.appendChild(row);
         });
@@ -1897,8 +1924,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <a href=" https://www.linkedin.com/company/studio-mohar" target="_blank"><i class="fab fa-linkedin"></i></a>
     <a href="mailto:hello@mohar.ca" aria-label="Email hello@mohar.ca"><i class="far fa-envelope"></i></a>
 </div>
-                <!-- Footer email (client: all emails should say hello@mohar.ca) -->
-                <p class="footer-email"><a href="mailto:hello@mohar.ca">hello@mohar.ca</a></p>
+                <!-- Footer email text removed (client: the envelope icon above already links to hello@mohar.ca) -->
 
                 <!-- <div class="business-hours">
                     <p><strong>Ruii.com</strong></p>

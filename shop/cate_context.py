@@ -9,7 +9,9 @@ def category_context(request):
 
     # Cart badge: items in this visitor's cart (guests too - the cart is per session, no login needed)
     cart_count = GuestCart.objects.filter(session_id=session_id).count() if session_id else 0
-    Cate = Category.objects.filter(active=True)
+    # Header menu + footer "Products": only the top 5 categories (same order as the All products page);
+    # the "See all products" / "All Products" link after them covers the rest.
+    Cate = Category.objects.filter(active=True).order_by('-is_pinned', 'display_order', 'category_name')[:5]
     currency = 'C$'
     delivery = 10
     text_print = 300
@@ -17,7 +19,14 @@ def category_context(request):
     all_mockup_prod = Product.objects.filter(product_type='custom', live=True)
     all_services = Service.objects.all()
     all_apparel_for = GetApparelFor.objects.all()
-    mockup_products = Product.objects.filter(product_type='custom', live=True)
+    # Speed (client, Dec 2026): the Instant Quote popup gets its colours/sizes/prices from
+    # /quote-data/ when it opens. The old per-variation "data-attributes" fallback in base.html
+    # made ~600 KB of HTML on every page, so the variations are prefetched as an empty list here:
+    # the template loop stays as it is but writes nothing. (customizeEditor passes its own full list.)
+    from django.db.models import Prefetch
+    mockup_products = (Product.objects.filter(product_type='custom', live=True)
+                       .select_related('categories')
+                       .prefetch_related(Prefetch('productattribute_set', queryset=ProductAttribute.objects.none())))
     first_mockup_product = Product.objects.filter(
     product_type='custom',
     live=True

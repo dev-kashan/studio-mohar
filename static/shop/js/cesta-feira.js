@@ -315,10 +315,15 @@
 
      
 
+// Money shown with thousand separators (client, Dec 2026): 5200 -> "5,200.00".
+// cfMoney is for display only (inputs keep plain numbers); cfNum reads a displayed amount back.
+function cfMoney(n) { return window.smMoney ? window.smMoney(n) : (Number(n) || 0).toFixed(2); }
+function cfNum(text) { return parseFloat(String(text == null ? '' : text).replace(/[^0-9.\-]/g, '')) || 0; }
+
 function updateTotalValue() {
     let subtotal = 0;
-    let ship_cost = parseFloat($('#shipping_cost_display').text().replace('C$', '')) || 0;
-    let tax      = parseFloat($('#tax_display').text().replace('C$', '')) || 0;
+    let ship_cost = cfNum($('#shipping_cost_display').text());
+    let tax      = cfNum($('#tax_display').text());
 
     // Sum item totals
     $('[data-item-total-value]').each(function () {
@@ -330,12 +335,12 @@ function updateTotalValue() {
     let baseTotal = subtotal + ship_cost + tax;
 
     // Update displays (initial values without coupon)
-    $('#subtotal-value').html(subtotal.toFixed(2));
+    $('#subtotal-value').html(cfMoney(subtotal));
     $('#subtotal_inp').val(subtotal.toFixed(2));
-    $('#total-value').html("C$" + baseTotal.toFixed(2));   // or "$:" if you prefer
+    $('#total-value').html("C$" + cfMoney(baseTotal));   // or "$:" if you prefer
     $('#grand_total_inp').val(baseTotal.toFixed(2));
-    $('#basket-total').html(baseTotal.toFixed(2));
-    $('.total-cart').html(baseTotal.toFixed(2));
+    $('#basket-total').html(cfMoney(baseTotal));
+    $('.total-cart').html(cfMoney(baseTotal));
 
     // Clear previous discount display
     $("#show_discount").html("");
@@ -375,7 +380,7 @@ function CouponApplie(subtotal, ship_cost, tax) {
 
                 // Reset total display to pre-coupon state
                 const baseTotal = subtotal + ship_cost + tax;
-                $('#basket-total').text(baseTotal.toFixed(2));
+                $('#basket-total').text(cfMoney(baseTotal));
                 $('#grand_total_inp').val(baseTotal.toFixed(2));
                 $("#show_discount").html("");
             } else {
@@ -395,9 +400,9 @@ function CouponApplie(subtotal, ship_cost, tax) {
                 const finalTotal = discountedSubtotal + ship_cost + tax;
 
                 // Update displays
-                $('#basket-total').text(finalTotal.toFixed(2));
+                $('#basket-total').text(cfMoney(finalTotal));
                 $('#grand_total_inp').val(finalTotal.toFixed(2));
-                $("#show_discount").html(`(-) Discount <span id='dis_display'>-C$${discountAmount.toFixed(2)}</span>`);
+                $("#show_discount").html(`(-) Discount <span id='dis_display'>-C$${cfMoney(discountAmount)}</span>`);
                 $("#discount_amo").val(discountAmount.toFixed(2));
 
                 // Success message

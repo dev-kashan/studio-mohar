@@ -317,7 +317,7 @@ admin.site.register(OrderItem , OrderItemAdmin)
 
 class ProductAttributeAdminInline(admin.TabularInline):
     model = ProductAttribute
-    fields = (('image_tag' ,'image')  , ('color' , 'size'  , 'price' , 'discount_price' , 'Availibility', 'Max_Qty'))
+    fields = (('image_tag' ,'image')  , ('color' , 'size'  , 'price' , 'discount_price' , 'Availibility', 'Max_Qty', 'live'))
     extra = 0
     readonly_fields = ('image_tag',)
 
@@ -559,8 +559,9 @@ class BannerAdmin(admin.ModelAdmin):
 
 
 class ProductAttributeAdmin(admin.ModelAdmin):
-    list_display=('product', 'image_tag' ,  'color', 'size')
-    list_filter =('price',)
+    list_display=('product', 'image_tag' ,  'color', 'size', 'live')
+    list_editable = ('live',)   # tick/untick "Live" straight from the variations list, then Save
+    list_filter =('live', 'price',)
     search_fields = ('product__product_name','price')
 
 

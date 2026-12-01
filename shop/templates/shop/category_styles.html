@@ -46,11 +46,12 @@
                 {% if card.photo %}<img src="{{ card.photo }}" alt="{{ card.product.product_name }}" loading="lazy">
                 {% elif card.product.blank_image %}<img src="/media/{{ card.product.blank_image }}" alt="{{ card.product.product_name }}" class="is-blank" style="background:{{ card.hex }}" loading="lazy">{% endif %}
                 {% if card.hover %}<img src="{{ card.hover }}" alt="" class="pl-hover-img" loading="lazy">{% endif %}
+                {% if card.promo %}<span class="pl-promo-badge">{{ card.promo }} on promo</span>{% endif %}
             </span>
             <span class="pl-style-name">{{ card.product.product_name }}</span>
             {% if card.fabric %}<span class="pl-style-fabric">{{ card.fabric }}</span>{% endif %}
             <span class="pl-style-swatches" aria-label="{{ card.swatches|length|add:card.more }} colours">
-                {% for c in card.swatches %}<span class="pl-dot" style="background:{{ c.hex }}" title="{{ c.name }}"></span>{% endfor %}
+                {% for c in card.swatches %}<span class="pl-dot" style="background:{{ c.hex }}" title="{{ c.name }}" data-photo="{{ c.photos.0.1 }}" data-hex="{{ c.hex }}" data-url="{{ card.product.get_absolute_url }}?color={{ c.id }}"></span>{% endfor %}
                 {% if card.more %}<span class="pl-more">+{{ card.more }}</span>{% endif %}
             </span>
         </a>
@@ -62,4 +63,31 @@
 </main>
 </div>
 {% include 'shop/partials/inspo_modal.html' %}
+<script>
+    /* Colour dots on the style cards (client, Dec 2026): clicking a dot shows that colour's
+       photo on the card and the card then opens the product page in that colour.
+       Without JS the dots are plain and the whole card still links to the product. */
+    document.querySelectorAll('.pl-style-card .pl-dot').forEach(function (dot) {
+        dot.setAttribute('role', 'button');
+        dot.setAttribute('tabindex', '0');
+        function pick(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var card = dot.closest('.pl-style-card');
+            var img = card.querySelector('.pl-style-media img:not(.pl-hover-img)');
+            if (img && dot.dataset.photo) {
+                img.src = dot.dataset.photo;
+                img.classList.remove('is-blank');
+                img.style.background = '';
+            } else if (img) {
+                img.style.background = dot.dataset.hex;   // blank tee tinted with the colour
+            }
+            card.href = dot.dataset.url;
+            card.classList.add('is-picked');
+            card.querySelectorAll('.pl-dot').forEach(function (d) { d.classList.toggle('is-on', d === dot); });
+        }
+        dot.addEventListener('click', pick);
+        dot.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') pick(e); });
+    });
+</script>
 {% endblock body %}
