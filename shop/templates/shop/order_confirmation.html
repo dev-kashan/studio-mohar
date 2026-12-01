@@ -386,6 +386,98 @@ a.continue_shopping {
 #outlook a {padding:0;}
             
 </style>
+<!-- =====================================================================
+     ORDER CONFIRMATION (redesign, client Dec 2026)
+     Same item cards as the cart / checkout: photo, name, size chips, price each,
+     and the per-piece sizes / customer texts folded in "Names / text for each piece".
+     Styles: "ORDER CONFIRMATION PAGE" in new_syle.css (.oc-*, .cl-*).
+     The old table layout is kept below in a hidden box (its Django tags unchanged).
+     ===================================================================== -->
+<main class="oc" id="orderConfirmation">
+    <section class="oc-hero">
+        <span class="oc-tick" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <p class="oc-eyebrow">Order confirmed</p>
+        <h1 class="oc-title">Thank you for choosing Studio Mohar.</h1>
+        <p class="oc-lead">Your order has been received, and we're getting things underway. Our team will review your order details and keep you updated until it ships.</p>
+        <dl class="oc-meta">
+            <div><dt>Order number</dt><dd>{{ order.Order_number }}</dd></div>
+            <div><dt>Order date</dt><dd>{{ order.created|date:"M j, Y" }}</dd></div>
+            <div><dt>Estimated delivery</dt><dd>{{ order.estimated_delivery_time|date:"M j, Y" }}</dd></div>
+            <div><dt>Total</dt><dd>C${{ order.total|floatformat:2 }}</dd></div>
+        </dl>
+    </section>
+
+    <div class="oc-grid">
+        <section class="oc-items" aria-labelledby="ocItemsTitle">
+            <h2 class="oc-h2" id="ocItemsTitle">Your items <span>({{ order_items|length }})</span></h2>
+            {% for it in order_items %}
+            <article class="oc-item">
+                <div class="oc-item-photo">{% if it.image %}<img src="{{ it.image }}" alt="{{ it.display_name }}" loading="lazy">{% endif %}</div>
+                <div class="oc-item-body">
+                    <div class="oc-item-top">
+                        <div>
+                            <span class="oc-kind oc-kind-{{ it.kind|lower }}">{{ it.kind }}</span>
+                            <h3 class="oc-item-name">{{ it.display_name }}</h3>
+                            {% if it.shop_design and it.order_item %}<p class="oc-item-sub">Printed on: {{ it.order_item.product_name }}</p>{% endif %}
+                            {% if it.color and it.color != 'None' and it.color != 'undefined' %}<p class="oc-item-sub">Colour: {{ it.color }}</p>{% endif %}
+                        </div>
+                        <p class="oc-item-total">{{ it.item_total_display }}<span>{{ it.total_pieces }} pc{{ it.total_pieces|pluralize }}</span></p>
+                    </div>
+                    <div class="cl-sizes" aria-label="Sizes">{% for s in it.size_summary %}<span class="cl-size"><b>{{ s.label }}</b> {{ s.qty }}</span>{% endfor %}</div>
+                    <p class="oc-item-each">{{ it.price_each_display }}</p>
+                    {% if it.personal_image %}<p class="oc-item-sub">Your photo: <a href="{{ it.personal_image.url }}" target="_blank" rel="noopener">view</a></p>{% endif %}
+                    {% if it.design_details and not it.design_details|slice:":5" == "Blank" %}
+                    <details class="cl-lines"><summary>Design details</summary><p class="oc-design">{{ it.design_details|linebreaksbr }}</p></details>
+                    {% endif %}
+                    {% if it.show_lines %}
+                    <details class="cl-lines"><summary>{% if it.has_personalization %}Names / text for each piece{% else %}Price per size{% endif %}</summary>
+                        <ul class="oc-pieces">
+                            {% for s in it.sizes.all %}
+                            <li><span>{{ s.size }} &times; {{ s.quantity }}</span>{% if s.personalization %}<span class="oc-piece-text">{{ s.personalization_display }}</span>{% else %}<span class="oc-piece-text">C${{ s.total_price|floatformat:2 }}</span>{% endif %}</li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+        </section>
+
+        <aside class="oc-side">
+            <section class="oc-card" aria-labelledby="ocSumTitle">
+                <h2 class="oc-h2" id="ocSumTitle">Order summary</h2>
+                <dl class="oc-sum">
+                    <div><dt>Subtotal</dt><dd>C${{ order.SubTotal|floatformat:2 }}</dd></div>
+                    <div><dt>Shipping</dt><dd>{% if order.Delivery %}C${{ order.Delivery|floatformat:2 }}{% else %}Free{% endif %}</dd></div>
+                    <div><dt>Tax</dt><dd>C${{ order.tax|floatformat:2 }}</dd></div>
+                    {% if order.discount_amount and order.discount_amount != '0' and order.discount_amount != '0.00' %}<div class="is-discount"><dt>Discount</dt><dd>-C${{ order.discount_amount }}</dd></div>{% endif %}
+                    <div class="is-total"><dt>Total</dt><dd>C${{ order.total|floatformat:2 }}</dd></div>
+                </dl>
+            </section>
+
+            <section class="oc-card" aria-labelledby="ocShipTitle">
+                <h2 class="oc-h2" id="ocShipTitle">Shipping to</h2>
+                <p class="oc-address"><b>{{ order.name }}</b><br>{{ order.address }}<br>{{ order.city }}{% if order.province %}, {{ order.province.name }}{% endif %} {{ order.zip_code }}<br>{{ order.phone }}</p>
+                {% if order.ship_type %}<p class="oc-ship">Shipping: <b>{{ order.get_ship_type_display }}</b></p>{% endif %}
+                {% if order.special_instructions %}<p class="oc-ship">Notes: {{ order.special_instructions }}</p>{% endif %}
+            </section>
+
+            <section class="oc-card oc-next">
+                <p><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+                A confirmation email is on its way to <b>{{ order.email }}</b>.</p>
+                <p>Questions or a change? Reply to that email or write to <a href="mailto:hello@mohar.ca">hello@mohar.ca</a> with your order number.</p>
+                <a href="/" class="oc-btn">Continue shopping</a>
+            </section>
+        </aside>
+    </div>
+</main>
+<script>
+    // Thousand separators on the amounts (C$5,200.00), like the cart
+    if (window.smGroupMoney) window.smGroupMoney(document.getElementById('orderConfirmation'));
+</script>
+
+<!-- Old layout, kept for its Django tags; not shown -->
+<div class="oc-legacy" hidden aria-hidden="true">
         <table  class='m-mt mb-5' width="100%" cellpadding="0" cellspacing="0" border="0" class="backgroundTable main-temp">
             <tbody>
 <!-- 
@@ -711,6 +803,7 @@ a.continue_shopping {
                 </tr>
             </tbody>
         </table>
+</div><!-- /.oc-legacy -->
 
 
 

@@ -203,7 +203,7 @@ margin: auto;">
                                                   
                                                     </td>
                                                     <td colspan="2" style="font-size: 14px; font-weight: bold; color: #666666; padding-bottom: 5px;">
-                                                        {{i.order_item.product_name|slice:':30'}}...
+                                                        {{i.order_item.product_name|slice:':30'}}
                                                     </td>
                                                 </tr>
                                                 <!-- Item details (client, Dec 2026: "for shop designs I don't get any details") -->
@@ -247,13 +247,23 @@ margin: auto;">
                                                 <tr>
                                                     
                                                     <td style="font-size: 14px; line-height: 18px; color: #757575; padding-bottom: 10px;vertical-align: initial;">
-                                                        Size: 
+                                                        <!-- Compact sizes (client, Dec 2026: same as the cart) -->
+                                                        <p style="margin:0 0 4px;color:#333;"><b>Sizes:</b> {% for s in i.order_item.size_summary %}{% if not forloop.first %} &middot; {% endif %}<b>{{ s.label }}</b> {{ s.qty }}{% endfor %}</p>
+                                                        <p style="margin:0 0 6px;color:#757575;font-size:13px;">{{ i.order_item.price_each_display }}</p>
+                                                        {% if i.order_item.has_personalization %}
+                                                        <p style="margin:6px 0 2px;color:#333;font-size:13px;"><b>Names / text for each piece</b></p>
+                                                        {% for s in i.sizes.all %}{% if s.personalization %}<p style="margin:0 0 2px;color:#555;font-size:13px;">{{ s.size }}: {{ s.personalization_display }}</p>{% endif %}{% endfor %}
+                                                        {% endif %}
+                                                        <!-- Old per-size lines, kept for their Django tags; hidden -->
+                                                        <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">
+                                                        Size:
                                                         {% for cart_item in i.sizes.all %}
                                                             <p>{{ cart_item.size }} ({{ cart_item.quantity }}) x C${{ cart_item.unit_price }} = C${{ cart_item.total_price }}</p>
                                 {% if cart_item.personalization %}<p style="margin:0 0 8px;color:#555;">{{ cart_item.personalization_display }}</p>{% endif %}
                                                         {% empty %}
                                                             <p>No sizes added</p>
                                                         {% endfor %}
+                                                        </div>
                                                     </td>
                                                     
                                                    

@@ -859,7 +859,52 @@ class OrderItem(models.Model):
             return mark_safe('<img class="order_item_img" src="%s" width="50" height="50"/>' % (self.image))
         else:
             return mark_safe('<img class"order_item_img" src="/media/shop/images/noperview.jpg" width="50" height="50"/>')
-        
+
+    # ---- Compact order line, same look as the cart (client, Dec 2026) ----
+    # Used by the order confirmation page and the order email.
+    def _lines(self):
+        if not hasattr(self, '_lines_cache'):
+            self._lines_cache = list(self.sizes.all())
+        return self._lines_cache
+
+    def size_summary(self):
+        """[{label, qty}] - same sizes added up: XS 3 · S 2 · M 1."""
+        from .templatetags.size_filters import MAP
+        out = {}
+        for line in self._lines():
+            label = MAP.get(line.size.strip(), line.size.strip())
+            out[label] = out.get(label, 0) + line.quantity
+        return [{'label': k, 'qty': v} for k, v in out.items()]
+
+    def total_pieces(self):
+        return sum(line.quantity for line in self._lines())
+
+    def price_each_display(self):
+        prices = sorted({round(float(line.unit_price), 2) for line in self._lines()})
+        if not prices:
+            return ''
+        if len(prices) == 1:
+            return f'C${prices[0]:,.2f} each'
+        return f'C${prices[0]:,.2f} - C${prices[-1]:,.2f} each'
+
+    def has_personalization(self):
+        return any(line.personalization for line in self._lines())
+
+    def show_lines(self):
+        return self.has_personalization() or len(self.size_summary()) > 1
+
+    def display_name(self):
+        """Title on the order page / email: the Shop design name, else the stored product name."""
+        return self.shop_design.name if self.shop_design_id and self.shop_design else self.product_name
+
+    def item_total_display(self):
+        return f'C${float(self.item_total or 0):,.2f}'
+
+    def kind(self):
+        """'Custom', 'Blank' or 'Shop' (same groups as the order ZIP)."""
+        from .utils.order_package import item_kind
+        return item_kind(self)
+
 
     def save(self, *args, **kwargs):
         super(OrderItem, self).save(*args, **kwargs)
