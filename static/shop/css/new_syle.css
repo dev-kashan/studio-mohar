@@ -3102,14 +3102,94 @@ input[type=number] {
 .sm-form-msg:empty { display: none; }
 .sm-form-note { margin: 6px 0 0; font-size: 13px; color: var(--sm-muted); }   /* "Your photo from the cart is kept" */
 
-/* Cart: personalization under each piece, compact; "Show all N lines" for long Shop design lines */
-.allcartviews .cart-personalization { margin-top: -4px; padding-left: 10px; font-size: 13px; }
-.allcartviews .cart-more-btn {
-    margin: 2px 0 6px; padding: 4px 0; border: 0; background: none;
-    font: inherit; font-size: 13px; font-weight: 600; color: var(--sm-green-ink);
-    text-decoration: underline; cursor: pointer;
+/* =====================================================================
+   CART + CHECKOUT LINES (client, Dec 2026: "baray baray carts", small odd image)
+   Cart: .allcartviews   Checkout sidebar: #your-order
+   Square photo, title, colour, size chips (XS 3 · S 2), "C$34.99 each",
+   and the per-piece lines (sizes / customer texts) folded in <details>.
+   Old page CSS (cart.html / checkout.html <style>) is overridden here.
+   ===================================================================== */
+.allcartviews .basket-product, #your-order .basket-product {
+    float: none; display: block; width: 100%;
+    padding: 16px; margin-bottom: 12px;
+    background: #FFFFFF; border: 1px solid var(--sm-line); border-radius: 12px;
+    font-family: var(--sm-sans);
 }
-.allcartviews .cart-more-btn:focus-visible { outline: 2px solid var(--sm-green); outline-offset: 2px; }
+.allcartviews .basket-product .item, #your-order .basket-product .item {
+    display: flex; align-items: flex-start; gap: 16px; width: 100%; float: none;
+}
+/* Photo: one clean square, whole garment visible */
+.allcartviews .product-image, #your-order .product-image {
+    float: none; flex: 0 0 120px; width: 120px; height: 120px;
+    border-radius: 10px; background: #F2F2EF; overflow: hidden;
+}
+.allcartviews .product-image .product-frame, #your-order .product-image .product-frame {
+    display: block; width: 100% !important; height: 100% !important;
+    object-fit: contain; border: 0; border-radius: 10px; background: #F2F2EF;
+}
+.allcartviews .product-details, #your-order .product-details {
+    float: none; flex: 1 1 auto; min-width: 0; padding: 0; width: auto;
+}
+.allcartviews .product_name_del, #your-order .product_name_del {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+}
+.allcartviews .product_vari, #your-order .product_vari { min-width: 0; }
+.allcartviews .product_vari .head, #your-order .product_vari .head {
+    margin: 0 0 4px; font-size: 16px; line-height: 1.35; color: var(--sm-ink);
+}
+.allcartviews .product_vari > p, #your-order .product_vari > p {
+    margin: 0 0 2px; font-size: 14px; line-height: 1.45; color: var(--sm-muted);
+}
+/* Shop design in the checkout: design name as the title */
+#your-order .head.has-design .cl-base-name { display: none; }
+
+/* Size chips + price each */
+.cl-sizes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.cl-size {
+    display: inline-flex; align-items: baseline; gap: 4px;
+    padding: 2px 10px; border: 1px solid var(--sm-line); border-radius: 999px;
+    background: var(--sm-soft-2); font-size: 13px; line-height: 1.6; color: var(--sm-muted);
+}
+.cl-size b { color: var(--sm-ink); font-weight: 700; }
+.product_vari .cl-each { margin: 2px 0 0; font-size: 13px; color: var(--sm-muted); }
+
+/* Per-piece lines, folded */
+.cl-lines { margin-top: 6px; font-size: 13px; }
+.cl-lines > summary {
+    display: inline-block; cursor: pointer; list-style: none;
+    font-weight: 600; color: var(--sm-green-ink); text-decoration: underline; text-underline-offset: 2px;
+}
+.cl-lines > summary::-webkit-details-marker { display: none; }
+.cl-lines > summary::after { content: ' \25BE'; text-decoration: none; display: inline-block; margin-left: 2px; }
+.cl-lines[open] > summary::after { transform: rotate(180deg); }
+.cl-lines > summary:focus-visible { outline: 2px solid var(--sm-green); outline-offset: 2px; border-radius: 4px; }
+.cl-lines > p:first-of-type { display: none; }   /* the old "Sizes:" label */
+.cl-lines > p { margin: 6px 0 0; font-size: 13px; color: var(--sm-muted); }
+.cl-lines .cart-personalization { margin: 0; padding-left: 10px; color: var(--sm-ink); }
+
+/* Qty + line total row */
+.allcartviews .price_and_qty_and_total, #your-order .price_and_qty_and_total {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sm-line); float: none; width: 100%;
+}
+.allcartviews .price_and_qty_and_total .item-qty, #your-order .price_and_qty_and_total .item-qty { font-size: 14px; color: var(--sm-muted); }
+.allcartviews .price_and_qty_and_total .subtotal, #your-order .price_and_qty_and_total .subtotal {
+    float: none; font-size: 16px; font-weight: 700; color: var(--sm-ink);
+}
+
+/* Checkout sidebar is narrow: smaller photo */
+#your-order .basket-product { padding: 12px; }
+#your-order .basket-product .item { gap: 12px; }
+#your-order .product-image { flex-basis: 72px; width: 72px; height: 72px; }
+#your-order .product_vari .head { font-size: 15px; }
+#your-order .product_vari > p { font-size: 13px; }
+
+@media (max-width: 575px) {
+    .allcartviews .basket-product { padding: 12px; }
+    .allcartviews .basket-product .item { gap: 12px; }
+    .allcartviews .product-image { flex-basis: 84px; width: 84px; height: 84px; }
+    .allcartviews .product_vari .head { font-size: 15px; }
+}
 .sm-form-msg.is-error { color: var(--sm-red); }
 .sm-form-msg.is-success { background: var(--sm-soft); color: #2F3E2A; border-radius: 10px; padding: 12px 14px; font-size: 15px; }
 

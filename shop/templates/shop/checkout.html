@@ -3034,17 +3034,23 @@ span.grand_total_rs {
       <div class="product_name_del" bis_skin_checked="1">
 
         <div class="product_vari" bis_skin_checked="1">
-          <h1 class="head">
-            <strong>{% if i.is_custom %}Custom {% endif %}{{ i.product_attr.product.product_name }}</strong>
+          <!-- Shop design: the design name is the title (the garment name is hidden by CSS, "Printed on" below) -->
+          <h1 class="head{% if i.shop_design %} has-design{% endif %}">
+            <strong>{% if i.is_custom %}Custom {% endif %}<span class="cl-base-name">{{ i.product_attr.product.product_name }}</span>{% if i.shop_design %}<span class="cl-design-name">{{ i.shop_design.name }}</span>{% endif %}</strong>
           </h1>
-          {% if i.shop_design %}<p class="cart-shop-design">Design: {{ i.shop_design.name }}</p>{% endif %}
+          {% if i.shop_design %}<p class="cart-shop-design">Printed on: {{ i.product_attr.product.product_name }}</p>{% endif %}
           <p>Color - {{ i.product_attr.color }}</p>
+          <!-- Compact summary (client, Dec 2026): size chips + price each; the per-size lines fold below -->
+          <div class="cl-sizes" aria-label="Sizes">{% for s in i.size_summary %}<span class="cl-size"><b>{{ s.label }}</b> {{ s.qty }}</span>{% endfor %}</div>
+          <p class="cl-each">{{ i.price_each_display }}</p>
+          {% if i.show_lines %}<details class="cl-lines"><summary>Price per size</summary>{% else %}<div class="cl-lines" hidden>{% endif %}
           <p>Sizes:</p>
           {% for cart_item in i.cart_items.all %}
             <p>{{ cart_item.size }} ({{ cart_item.quantity }}) x C${{ cart_item.unit_price|floatformat:2 }} = C${{ cart_item.total_price|floatformat:2 }}</p>
           {% empty %}
             <p>No sizes added</p>
           {% endfor %}
+          {% if i.show_lines %}</details>{% else %}</div>{% endif %}
         </div>
 
         <div class="remove" bis_skin_checked="1">

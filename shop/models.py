@@ -1346,6 +1346,37 @@ class GuestCart(models.Model):
         The cart shows it as "Custom Classic Tee" (client, Dec 2026)."""
         return bool(self.save_design_uid) and not self.shop_design_id
 
+    # ---- Compact cart / checkout line (client, Dec 2026: lines were "too long") ----
+    def _lines(self):
+        if not hasattr(self, '_lines_cache'):
+            self._lines_cache = list(self.cart_items.all())
+        return self._lines_cache
+
+    def size_summary(self):
+        """[{label, qty}] - same sizes added up, in the order they were added: XS 3 · S 2 · M 1."""
+        from .templatetags.size_filters import MAP   # Small -> S, One size -> OS; other names as they are
+        out = {}
+        for line in self._lines():
+            label = MAP.get(line.size.strip(), line.size.strip())
+            out[label] = out.get(label, 0) + line.quantity
+        return [{'label': k, 'qty': v} for k, v in out.items()]
+
+    def price_each_display(self):
+        """'C$34.99 each', or 'C$12.00 - C$14.00 each' when sizes cost differently."""
+        prices = sorted({round(float(line.unit_price), 2) for line in self._lines()})
+        if not prices:
+            return ''
+        if len(prices) == 1:
+            return f'C${prices[0]:,.2f} each'
+        return f'C${prices[0]:,.2f} - C${prices[-1]:,.2f} each'
+
+    def has_personalization(self):
+        return any(line.personalization for line in self._lines())
+
+    def show_lines(self):
+        """The per-piece lines are worth opening only with texts or more than one line."""
+        return self.has_personalization() or len(self._lines()) > 1
+
 
 
 class GuestCartItem(models.Model):

@@ -2865,6 +2865,10 @@ align-items: center;
           {% if i.shop_design %}<p class="cart-shop-design">Printed on: {{ i.product_attr.product.product_name }}</p>{% endif %}
           <p>Color - {{ i.product_attr.color }}</p>
           {% if i.personal_image %}<p class="cart-shop-design">Your photo: <a href="{{ i.personal_image.url }}" target="_blank" rel="noopener">view</a></p>{% endif %}
+          <!-- Compact summary (client, Dec 2026): size chips + price each; the per-piece lines fold below -->
+          <div class="cl-sizes" aria-label="Sizes">{% for s in i.size_summary %}<span class="cl-size"><b>{{ s.label }}</b> {{ s.qty }}</span>{% endfor %}</div>
+          <p class="cl-each">{{ i.price_each_display }}</p>
+          {% if i.show_lines %}<details class="cl-lines"><summary>{% if i.has_personalization %}Names / text for each piece{% else %}Price per size{% endif %}</summary>{% else %}<div class="cl-lines" hidden>{% endif %}
           <p>Sizes:</p>
           {% for cart_item in i.cart_items.all %}
             <p>{{ cart_item.size }} ({{ cart_item.quantity }}) x C${{ cart_item.unit_price|floatformat:2 }} = C${{ cart_item.total_price|floatformat:2 }}</p>
@@ -2872,6 +2876,7 @@ align-items: center;
           {% empty %}
             <p>No sizes added</p>
           {% endfor %}
+          {% if i.show_lines %}</details>{% else %}</div>{% endif %}
         </div>
         <div class="main_remove">
           <div class="remove" bis_skin_checked="1">
@@ -3001,38 +3006,6 @@ align-items: center;
 
 
 <!--================End Cart Area =================-->
-<script>
-  /* ===== Long cart lines (client, Dec 2026: Shop designs with one row per piece were "too long") =====
-     Each piece = a size line ("M (1) x C$20.00 = C$20.00") + its personalization line.
-     After 3 pieces the rest fold away behind "Show all N lines". Without JS everything shows.
-     (In the body block: base.html has no "js" block, so scripts there never reach the page.) */
-  document.querySelectorAll('.allcartviews .product_vari').forEach(function (box) {
-    var lines = Array.prototype.filter.call(box.children, function (p) {
-      return p.tagName === 'P' && /\(\d+\)\s*x\s*C\$/.test(p.textContent);
-    });
-    var KEEP = 3;
-    if (lines.length <= KEEP + 1) return;
-    var hidden = [];
-    lines.slice(KEEP).forEach(function (p) {
-      hidden.push(p);
-      var next = p.nextElementSibling;
-      if (next && next.classList.contains('cart-personalization')) hidden.push(next);
-    });
-    hidden.forEach(function (n) { n.hidden = true; });
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'cart-more-btn';
-    btn.textContent = 'Show all ' + lines.length + ' lines';
-    btn.setAttribute('aria-expanded', 'false');
-    btn.addEventListener('click', function () {
-      var open = btn.getAttribute('aria-expanded') !== 'true';
-      hidden.forEach(function (n) { n.hidden = !open; });
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      btn.textContent = open ? 'Show less' : 'Show all ' + lines.length + ' lines';
-    });
-    hidden[hidden.length - 1].after(btn);
-  });
-</script>
 {% endblock %}
 {% block js %}
 
