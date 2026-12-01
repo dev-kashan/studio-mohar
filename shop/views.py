@@ -919,7 +919,8 @@ def stripe_success(request):
         order_item = OrderItem.objects.create(
             order_by=order,
             order_item=product,
-            product_name=shop_design.name if shop_design else product.product_name,
+            # "Custom Classic Tee" for a customer's own design, like in the cart (client, Dec 2026)
+            product_name=shop_design.name if shop_design else (f'Custom {product.product_name}' if item.is_custom else product.product_name),
             color=str(product_attr.color) if product_attr.color else "",
             unity_price=float(item.price_of_each),
             item_total=float(item.total_price),
@@ -2159,6 +2160,16 @@ def add_to_cart_shop_design(request):
     unit_price = design.selling_price  # discount price when one is set
     total_qty = sum(q for _, q, _ in clean_rows)
 
+    # Editing a cart line (from the cart's Edit button): the new line replaces the old one.
+    # Without a new photo, the photo uploaded before is kept.
+    old_line = None
+    replace_id = request.POST.get("replace_cart_id", "")
+    if replace_id.isdigit():
+        old_line = GuestCart.objects.filter(id=int(replace_id), session_id=request.session.session_key,
+                                            shop_design=design).first()
+        if old_line and not personal_image and old_line.personal_image:
+            personal_image = old_line.personal_image.name   # same stored file, no new upload
+
     with transaction.atomic():
         cart = GuestCart.objects.create(
             session_id=request.session.session_key,
@@ -2178,8 +2189,11 @@ def add_to_cart_shop_design(request):
                 unit_price=float(unit_price),
                 personalization=json.dumps(personalization) if any(p["value"] for p in personalization) else "",
             )
+        if old_line:
+            old_line.delete()   # its items go with it (cascade); the photo file stays (now used by the new line)
 
-    return JsonResponse({"success": True, "cart_id": cart.id, "cart_count": _cart_count(request)})
+    return JsonResponse({"success": True, "cart_id": cart.id, "cart_count": _cart_count(request),
+                         "replaced": bool(old_line)})
 
 
 @csrf_exempt
@@ -2442,6 +2456,31 @@ def shop_design_detail(request, slug):
         'textFields': [{'id': t.id, 'label': t.label, 'placeholder': t.placeholder,
                         'max': t.max_length, 'required': t.required} for t in text_fields],
     }
+
+    # "Edit" from the cart (?edit=<cart line id>): open with that line's colour, sizes, texts
+    # and quantities, so nothing has to be typed again (client, Dec 2026). Only this visitor's
+    # own cart line for this design is used.
+    edit_id = request.GET.get('edit', '')
+    if edit_id.isdigit() and request.session.session_key:
+        line = (GuestCart.objects.filter(id=int(edit_id), session_id=request.session.session_key, shop_design=design)
+                .select_related('product_attr').prefetch_related('cart_items').first())
+        if line:
+            field_by_label = {t.label: t.id for t in text_fields}
+            rows = []
+            for item in line.cart_items.all():
+                try:
+                    saved = json.loads(item.personalization) if item.personalization else []
+                except (TypeError, ValueError):
+                    saved = []
+                texts = {str(field_by_label[p['label']]): p.get('value', '')
+                         for p in saved if isinstance(p, dict) and p.get('label') in field_by_label}
+                rows.append({'size': item.size, 'qty': item.quantity, 'texts': texts})
+            page_data['edit'] = {
+                'cartId': line.id,
+                'colorId': line.product_attr.color_id if line.product_attr else None,
+                'rows': rows,
+                'hasPhoto': bool(line.personal_image),
+            }
 
     shop = ShopSettings.load()
     context = {

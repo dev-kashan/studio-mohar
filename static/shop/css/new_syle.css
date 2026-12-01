@@ -3100,6 +3100,16 @@ input[type=number] {
 .sm-buy .sm-btn { flex: 1 1 240px; height: 54px; font-size: 16px; }
 .sm-form-msg { margin: -12px 0 0; font-size: 14px; font-weight: 600; }
 .sm-form-msg:empty { display: none; }
+.sm-form-note { margin: 6px 0 0; font-size: 13px; color: var(--sm-muted); }   /* "Your photo from the cart is kept" */
+
+/* Cart: personalization under each piece, compact; "Show all N lines" for long Shop design lines */
+.allcartviews .cart-personalization { margin-top: -4px; padding-left: 10px; font-size: 13px; }
+.allcartviews .cart-more-btn {
+    margin: 2px 0 6px; padding: 4px 0; border: 0; background: none;
+    font: inherit; font-size: 13px; font-weight: 600; color: var(--sm-green-ink);
+    text-decoration: underline; cursor: pointer;
+}
+.allcartviews .cart-more-btn:focus-visible { outline: 2px solid var(--sm-green); outline-offset: 2px; }
 .sm-form-msg.is-error { color: var(--sm-red); }
 .sm-form-msg.is-success { background: var(--sm-soft); color: #2F3E2A; border-radius: 10px; padding: 12px 14px; font-size: 15px; }
 
@@ -3923,6 +3933,18 @@ html, body { overflow-x: clip; }
 .dl-text-colors { display: flex; flex-wrap: wrap; gap: 4px; }
 .dl-text-colors .dl-swatch { width: 40px; height: 40px; }
 .dl-text-colors .dl-swatch span { width: 28px; height: 28px; }
+/* Text style buttons: B / I / U / Outline (client, Dec 2026) */
+.dl-text-styles { display: flex; flex-wrap: wrap; gap: 6px; }
+.dl-style-btn {
+    min-width: 44px; height: 44px; padding: 0 12px;
+    border: 1.5px solid var(--dl-field); border-radius: 10px; background: #ffffff;
+    font: inherit; font-size: 16px; color: var(--dl-ink); cursor: pointer;
+}
+.dl-style-btn.is-wide { font-size: 14px; font-weight: 800; -webkit-text-stroke: .8px var(--dl-ink); color: #ffffff; }   /* outlined letters */
+.dl-style-btn:hover { border-color: var(--dl-accent); }
+.dl-style-btn[aria-pressed="true"] { background: var(--dl-accent); border-color: var(--dl-accent); color: #ffffff; }
+.dl-style-btn.is-wide[aria-pressed="true"] { -webkit-text-stroke: .8px #ffffff; color: var(--dl-accent); }
+.dl-style-btn:focus-visible { outline: 2px solid var(--dl-accent); outline-offset: 2px; }
 /* Colour wheel swatch (any text colour) */
 .dl-wheel { position: relative; }
 .dl-wheel span { background: conic-gradient(#e3283a, #f5d33b, #2e9b4e, #7cc3ea, #2b5ba8, #6b4c9a, #e3283a); }

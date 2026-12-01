@@ -1340,7 +1340,13 @@ class GuestCart(models.Model):
     def __str__(self):
         return f"GuestCart {self.session_id} - {self.product_attr}"
 
-    
+    @property
+    def is_custom(self):
+        """A customer's own design from the Design Lab (not a blank, not a Shop design).
+        The cart shows it as "Custom Classic Tee" (client, Dec 2026)."""
+        return bool(self.save_design_uid) and not self.shop_design_id
+
+
 
 class GuestCartItem(models.Model):
     cart = models.ForeignKey(GuestCart, on_delete=models.CASCADE, related_name='cart_items')
@@ -2151,7 +2157,9 @@ def personalization_as_html(raw):
     except (TypeError, ValueError):
         return '-'
     rows = [(r.get('label', ''), r.get('value', '')) for r in rows if isinstance(r, dict) and r.get('value')]
-    return format_html_join(mark_safe('<br>'), '<b>{}:</b> {}', rows) if rows else '-'
+    # One line per piece ("Name: Ali · Number: 7") - the cart, order page and emails were too long
+    # with one line per text (client, Dec 2026)
+    return format_html_join(mark_safe(' &middot; '), '<b>{}:</b> {}', rows) if rows else '-'
 
 
 

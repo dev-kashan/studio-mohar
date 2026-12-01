@@ -141,6 +141,16 @@
                         <option value="Permanent Marker">Marker</option>
                     </select>
                 </div>
+                <!-- Text style (client, Dec 2026: "text bold option and more text options") -->
+                <div class="dl-field">
+                    <span class="dl-field-label">Style</span>
+                    <div class="dl-text-styles" id="dlTextStyles" role="group" aria-label="Text style">
+                        <button type="button" class="dl-style-btn" data-style="bold" aria-pressed="false" title="Bold"><b>B</b></button>
+                        <button type="button" class="dl-style-btn" data-style="italic" aria-pressed="false" title="Italic"><i>I</i></button>
+                        <button type="button" class="dl-style-btn" data-style="underline" aria-pressed="false" title="Underline"><u>U</u></button>
+                        <button type="button" class="dl-style-btn is-wide" data-style="outline" aria-pressed="false" title="Outline around the letters">Outline</button>
+                    </div>
+                </div>
                 <div class="dl-field">
                     <span class="dl-field-label">Text colour</span>
                     <div class="dl-text-colors" id="dlTextColors" role="group" aria-label="Text colour"></div>
@@ -366,6 +376,6 @@
 
 {{ lab_data|json_script:"dlData" }}
 <script src="{% static 'shop/js/fabric.min.js' %}"></script>
-<script src="{% static 'shop/js/design-lab.js' %}?v=20261129"></script>
+<script src="{% static 'shop/js/design-lab.js' %}?v=20261201"></script>
 </body>
 </html>

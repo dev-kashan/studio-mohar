@@ -489,6 +489,16 @@ a.continue_shopping {
                                                         {{i.order_item.product_name|slice:':30'}}...
                                                     </td>
                                                 </tr>
+                                                <!-- Item details (client, Dec 2026: shop designs showed no details) -->
+                                                {% if i.shop_design or i.personal_image or i.design_details %}
+                                                <tr>
+                                                    <td colspan="2" style="font-size: 13px; line-height: 18px; color: #757575; padding-bottom: 6px;">
+                                                        {% if i.shop_design %}<b>Design:</b> {{ i.shop_design.name }}<br>{% endif %}
+                                                        {% if i.personal_image %}<b>Your photo:</b> <a href="{{ i.personal_image.url }}" target="_blank" rel="noopener">view</a><br>{% endif %}
+                                                        {% if i.design_details %}{{ i.design_details|linebreaksbr }}{% endif %}
+                                                    </td>
+                                                </tr>
+                                                {% endif %}
                                                 <!-- <tr>
                                                     <td style="font-size: 14px; line-height: 18px; color: #757575; width: 440px;">
                                                         Quantity: 

@@ -3035,8 +3035,9 @@ span.grand_total_rs {
 
         <div class="product_vari" bis_skin_checked="1">
           <h1 class="head">
-            <strong>{{ i.product_attr.product.product_name }}</strong>
+            <strong>{% if i.is_custom %}Custom {% endif %}{{ i.product_attr.product.product_name }}</strong>
           </h1>
+          {% if i.shop_design %}<p class="cart-shop-design">Design: {{ i.shop_design.name }}</p>{% endif %}
           <p>Color - {{ i.product_attr.color }}</p>
           <p>Sizes:</p>
           {% for cart_item in i.cart_items.all %}

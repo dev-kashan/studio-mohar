@@ -600,6 +600,7 @@
             state.textColor = o.fill;
             all('input[name="dlTextMethod"]').forEach(function (inp) { inp.checked = inp.value === (o.dlMethod || 'print'); });
             renderTextColours();
+            readTextStyle(o);
         }
     }
 
@@ -644,6 +645,37 @@
         box.appendChild(wheel);
     }
 
+    // Text style buttons: Bold / Italic / Underline / Outline (client, Dec 2026)
+    var textStyle = { bold: false, italic: false, underline: false, outline: false };
+    function renderTextStyles() {
+        all('#dlTextStyles .dl-style-btn').forEach(function (b) {
+            b.setAttribute('aria-pressed', textStyle[b.dataset.style] ? 'true' : 'false');
+        });
+    }
+    function readTextStyle(o) {   // selected text -> buttons
+        textStyle = {
+            bold: o.fontWeight === 'bold' || Number(o.fontWeight) >= 600,
+            italic: o.fontStyle === 'italic',
+            underline: !!o.underline,
+            outline: !!(o.stroke && o.strokeWidth)
+        };
+        renderTextStyles();
+    }
+    function styleProps() {       // buttons -> fabric text settings
+        // Outline in black on light text, white on dark text, so it always shows
+        var hex = String(state.textColor || '#ffffff').replace('#', '');
+        var rgb = hex.length === 6 ? [0, 2, 4].map(function (i) { return parseInt(hex.substr(i, 2), 16); }) : [255, 255, 255];
+        var light = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 140;
+        return {
+            fontWeight: textStyle.bold ? 'bold' : 'normal',
+            fontStyle: textStyle.italic ? 'italic' : 'normal',
+            underline: textStyle.underline,
+            stroke: textStyle.outline ? (light ? '#000000' : '#ffffff') : null,
+            strokeWidth: textStyle.outline ? 3 : 0,
+            paintFirst: 'stroke'
+        };
+    }
+
     // Text can be printed or embroidered (radio buttons in the text panel)
     function textMethod() {
         var r = document.querySelector('input[name="dlTextMethod"]:checked');
@@ -658,6 +690,7 @@
         var font = $('dlFont').value;
         fontsReady([{ fontFamily: font }]).then(function () {
             o.set({ fontFamily: font, fill: state.textColor, dlMethod: textMethod() });
+            o.set(styleProps());
             o.initDimensions(); o.setCoords();
             canvas.requestRenderAll();
             state.dirty = true;
@@ -676,6 +709,7 @@
         fontsReady([{ fontFamily: font }]).then(function () {
             if (o) {
                 o.set({ text: text, fontFamily: font, fill: state.textColor, dlMethod: method });
+                o.set(styleProps());
                 o.initDimensions();
             } else {
                 // New text goes in the middle, or under the artwork that is already there
@@ -685,6 +719,7 @@
                     fontFamily: font, fontSize: 72, fill: state.textColor, textAlign: 'center', editable: false,
                     dlId: uid(), dlMethod: method, dlName: '', dlNotes: ''
                 });
+                o.set(styleProps());
                 canvas.add(o);
                 // The design area is the whole photo, so new text starts small enough to sit on
                 // the product (max 30% of the photo wide, 12% tall); the customer can resize it
@@ -1150,11 +1185,9 @@
             state.dirty = false;
             updateUrl();
             if (action === 'cart') {
-                // Stay in the Design Lab: "Added to your cart" popup (client: like H&M)
-                button.disabled = false; button.innerHTML = label;
-                closeModal(true);
-                var pics = JSON.parse(fd.get('previews') || '{}');
-                cartAdded(pics.front || pics[Object.keys(pics)[0]] || '', res.cart_count);
+                // Custom design -> straight to the cart page (client, Dec 2026). The "Added to your
+                // cart" popup is only for blanks (buyBlank) and Shop designs.
+                window.location.href = res.cart_url || DATA.urls.cart || '/cart/';
                 return;
             }
             button.disabled = false; button.innerHTML = label;
@@ -1360,6 +1393,13 @@
         $('dlTextAdd').addEventListener('click', addOrUpdateText);
         $('dlTextInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addOrUpdateText(); } });
         $('dlFont').addEventListener('change', liveText);
+        all('#dlTextStyles .dl-style-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+                textStyle[b.dataset.style] = !textStyle[b.dataset.style];
+                renderTextStyles();
+                liveText();   // changes the selected text right away
+            });
+        });
         all('input[name="dlTextMethod"]').forEach(function (r) { r.addEventListener('change', function () {
             var o = selectedText();
             if (o) setMethod(state.side, o.dlId, r.value);

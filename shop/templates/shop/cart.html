@@ -2860,7 +2860,7 @@ align-items: center;
 
         <div class="product_vari" bis_skin_checked="1">
           <h1 class="head">
-            <strong>{% if i.shop_design %}{{ i.shop_design.name }}{% else %}{{ i.product_attr.product.product_name }}{% endif %}</strong>
+            <strong>{% if i.is_custom %}Custom {% endif %}{% if i.shop_design %}{{ i.shop_design.name }}{% else %}{{ i.product_attr.product.product_name }}{% endif %}</strong>
           </h1>
           {% if i.shop_design %}<p class="cart-shop-design">Printed on: {{ i.product_attr.product.product_name }}</p>{% endif %}
           <p>Color - {{ i.product_attr.color }}</p>
@@ -2895,10 +2895,10 @@ align-items: center;
           </div>
           {% elif i.shop_design %}
           <div class="remove" bis_skin_checked="1">
-            <a href="/shop/design/{{ i.shop_design.slug }}/"
+            <a href="/shop/design/{{ i.shop_design.slug }}/?edit={{ i.id }}"
               class="btn text-white fa fa-edit edit_btn"
               data-cart-id="{{i.id}}"
-              title="View this design">
+              title="Edit this item">
               <span class="sr-only">View design</span>
             </a>
           </div>
@@ -3001,6 +3001,38 @@ align-items: center;
 
 
 <!--================End Cart Area =================-->
+<script>
+  /* ===== Long cart lines (client, Dec 2026: Shop designs with one row per piece were "too long") =====
+     Each piece = a size line ("M (1) x C$20.00 = C$20.00") + its personalization line.
+     After 3 pieces the rest fold away behind "Show all N lines". Without JS everything shows.
+     (In the body block: base.html has no "js" block, so scripts there never reach the page.) */
+  document.querySelectorAll('.allcartviews .product_vari').forEach(function (box) {
+    var lines = Array.prototype.filter.call(box.children, function (p) {
+      return p.tagName === 'P' && /\(\d+\)\s*x\s*C\$/.test(p.textContent);
+    });
+    var KEEP = 3;
+    if (lines.length <= KEEP + 1) return;
+    var hidden = [];
+    lines.slice(KEEP).forEach(function (p) {
+      hidden.push(p);
+      var next = p.nextElementSibling;
+      if (next && next.classList.contains('cart-personalization')) hidden.push(next);
+    });
+    hidden.forEach(function (n) { n.hidden = true; });
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cart-more-btn';
+    btn.textContent = 'Show all ' + lines.length + ' lines';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.addEventListener('click', function () {
+      var open = btn.getAttribute('aria-expanded') !== 'true';
+      hidden.forEach(function (n) { n.hidden = !open; });
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.textContent = open ? 'Show less' : 'Show all ' + lines.length + ' lines';
+    });
+    hidden[hidden.length - 1].after(btn);
+  });
+</script>
 {% endblock %}
 {% block js %}
 

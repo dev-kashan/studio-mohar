@@ -196,25 +196,28 @@
         return s;
     }
 
-    function addRow(focus) {
+    // preset = {size, qty, texts} when the page opens from the cart's "Edit" button
+    function addRow(focus, preset) {
         if (rowsBox.children.length >= MAX_ROWS) return;
         var row = el('div', { 'class': 'sm-row' });
         row.appendChild(el('span', { 'class': 'sm-row-num' }));
         // a new row starts with the previous row's size (as in the client's design)
         var last = rowsBox.lastElementChild;
-        var startSize = last ? last.querySelector('.sm-size').value : (current.sizes.length === 1 ? current.sizes[0] : '');
+        var startSize = preset ? preset.size : (last ? last.querySelector('.sm-size').value : (current.sizes.length === 1 ? current.sizes[0] : ''));
         row.appendChild(sizeSelect(startSize));
         data.textFields.forEach(function (t) {
             var cell = el('div', { 'class': 'sm-cell-text' });
-            cell.appendChild(el('input', {
+            var input = el('input', {
                 type: 'text', 'class': 'sm-text', 'data-field': t.id, maxlength: t.max,
                 placeholder: t.placeholder || (t.required ? t.label : 'Optional'), 'aria-label': t.label
-            }));
+            });
+            if (preset && preset.texts && preset.texts[String(t.id)]) input.value = preset.texts[String(t.id)];
+            cell.appendChild(input);
             row.appendChild(cell);
         });
         var step = el('div', { 'class': 'sm-stepper' });
         var minus = el('button', { type: 'button', 'aria-label': 'Less' }, '−');
-        var qty = el('input', { type: 'number', min: 1, max: MAX_QTY, value: 1, 'class': 'sm-qty', 'aria-label': 'Quantity', inputmode: 'numeric' });
+        var qty = el('input', { type: 'number', min: 1, max: MAX_QTY, value: preset ? preset.qty : 1, 'class': 'sm-qty', 'aria-label': 'Quantity', inputmode: 'numeric' });
         var plus = el('button', { type: 'button', 'aria-label': 'More' }, '+');
         minus.addEventListener('click', function () { qty.value = Math.max(1, (parseInt(qty.value, 10) || 1) - 1); update(); });
         plus.addEventListener('click', function () { qty.value = Math.min(MAX_QTY, (parseInt(qty.value, 10) || 0) + 1); update(); });
@@ -302,6 +305,7 @@
         body.append('design_id', data.designId);
         body.append('color_id', current.id);
         body.append('rows', JSON.stringify(rows));
+        if (data.edit) body.append('replace_cart_id', data.edit.cartId);   // editing: replace that cart line
         if (photo && photo.files && photo.files[0]) body.append('personal_image', photo.files[0]);
 
         addBtn.disabled = true;
@@ -315,8 +319,10 @@
             .then(function (r) { return r.json().catch(function () { return { success: false }; }); })
             .then(function (res) {
                 if (res.success) {
+                    // Edited from the cart: back to the cart with the updated line
+                    if (data.edit) { window.location.href = '/cart/'; return; }
                     addBtn.disabled = false;
-                    addBtn.textContent = 'Add to cart';
+                    addBtn.textContent = data.edit ? 'Update cart' : 'Add to cart';
                     // Stay on the page: "Added to your cart" popup (client: like H&M)
                     if (typeof window.smCartAdded !== 'function') { window.location.href = '/cart/'; return; }
                     var sizes = {}, pieces = 0;
@@ -335,19 +341,31 @@
                 } else {
                     showMsg(res.error || 'Something went wrong. Please try again.', false);
                     addBtn.disabled = false;
-                    addBtn.textContent = 'Add to cart';
+                    addBtn.textContent = data.edit ? 'Update cart' : 'Add to cart';
                 }
             })
             .catch(function () {
                 showMsg('Could not reach the server. Please check your connection and try again.', false);
                 addBtn.disabled = false;
-                addBtn.textContent = 'Add to cart';
+                addBtn.textContent = data.edit ? 'Update cart' : 'Add to cart';
             });
     });
 
     document.getElementById('smAddRow').addEventListener('click', function () { addRow(true); });
     renderThumbs();
-    addRow(false);
+    if (data.edit && data.edit.rows.length) {
+        // Opened from the cart's "Edit": same colour, rows, texts and quantities as in the cart
+        var sw = document.querySelector('.sm-swatch[data-color="' + data.edit.colorId + '"]');
+        if (sw) sw.click();
+        data.edit.rows.forEach(function (r) { addRow(false, r); });
+        addBtn.textContent = 'Update cart';
+        if (data.edit.hasPhoto && photo) {
+            var note = el('p', { 'class': 'sm-form-note' }, 'Your photo from the cart is kept - choose a new one only to replace it.');
+            photo.parentNode.appendChild(note);
+        }
+    } else {
+        addRow(false);
+    }
 })();
 </script>
 {% endblock body %}
