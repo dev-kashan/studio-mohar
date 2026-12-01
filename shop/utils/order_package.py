@@ -1,3 +1,15 @@
+def item_kind(item):
+    """'Custom', 'Blank' or 'Shop' - the ZIP folder (and admin label) of an order item."""
+    if item.shop_design_id or item.Order_Type == 'Shop Design':
+        return 'Shop'
+    has_design = (
+        bool(item.Front_Desgin_Image or item.Back_Desgin_Image or item.Left_Desgin_Image or item.Right_Desgin_Image)
+        or (item.design_details and not item.design_details.startswith('Blank'))
+        or item.uploaded_files.exists()
+    )
+    return 'Custom' if has_design else 'Blank'
+
+
 def generate_order_zip_file(order):
     from datetime import timedelta
     from io import BytesIO
@@ -322,51 +334,95 @@ def generate_order_zip_file(order):
     zip_file.writestr(f"{base_folder}/order_summary.pdf", pdf_buffer.getvalue())
 
     # ================= ITEM FILES =================
+    # Client (Dec 2026): one place for everything, sorted in 3 folders:
+    #   ORDER/Custom/1_Classic_Tee_Black/   - customer's own design (Design Lab)
+    #   ORDER/Blank/2_Classic_Tee_White/    - blank garments, no print
+    #   ORDER/Shop/3_Bride_Squad_Tee_Navy/  - ready-made Shop designs (with the customer's texts)
+    # Every product folder has DETAILS.txt with all the info, plus its pictures and files.
+    import json
+    import re
+
+    def safe(text):
+        return re.sub(r'[^A-Za-z0-9_-]+', '_', str(text or '')).strip('_')[:60] or 'item'
+
+    def read_field(field):
+        try:
+            if field and getattr(field, "name", None):
+                field.open('rb')
+                data = field.read()
+                field.close()
+                return data
+        except Exception:
+            pass
+        return None
+
+    def add_file(field, path):
+        data = read_field(field)
+        if data:
+            zip_file.writestr(path, data)
+
+    def add_media_url(url, path):
+        """Pictures saved as a '/media/...' URL (product / shop design photo)."""
+        url = str(url or '')
+        if not url.startswith(settings.MEDIA_URL):
+            return
+        full = os.path.join(settings.MEDIA_ROOT, url[len(settings.MEDIA_URL):].replace('/', os.sep))
+        if os.path.exists(full):
+            with open(full, 'rb') as fh:
+                zip_file.writestr(path + os.path.splitext(full)[1].lower(), fh.read())
+
     for idx, item in enumerate(items, start=1):
-        item_folder = f"{base_folder}/Item_{idx}_{item.product_name.replace(' ', '_')}"
+        kind = item_kind(item)
+        base_name = item.shop_design.name if item.shop_design else item.product_name
+        item_folder = f"{base_folder}/{kind}/{idx}_{safe(base_name)}_{safe(item.color)}"
 
         details = [
-            f"Product: {item.product_name}",
-            f"Color: {item.color}",
-            # f"Unit Price: {item.unity_price}",
-            f"Order Type: {item.Order_Type}",
-            f"Status: {item.status}",
-            "",
-            "Sizes Ordered:"
+            f"ORDER {order.Order_number}  -  {kind.upper()} ITEM {idx} of {len(items)}",
+            "=" * 50,
+            f"Product:     {item.product_name}",
         ]
+        if item.shop_design:
+            details.append(f"Shop design: {item.shop_design.name}")
+            if item.order_item:
+                details.append(f"Printed on:  {item.order_item.product_name}")
+        details += [f"Colour:      {item.color}", ""]
 
+        pieces = 0
+        details.append("SIZES" + ("  (with the customer's text for each piece)" if kind == 'Shop' else ""))
         for size_obj in item.sizes.all():
-            price_each = getattr(size_obj, 'unit_price', 0)  # or however you store price
-            total_price = getattr(size_obj, 'total_price', 0)  # or however you store price
-            details.append(
-                f"{size_obj.size} ({size_obj.quantity}) x C${price_each:.2f} = C${total_price:.2f}"
-            )
+            pieces += size_obj.quantity
+            line = f"  - {size_obj.size} x {size_obj.quantity}   (C${size_obj.unit_price:.2f} each = C${size_obj.total_price:.2f})"
+            details.append(line)
+            try:
+                texts = json.loads(size_obj.personalization) if size_obj.personalization else []
+            except (TypeError, ValueError):
+                texts = []
+            for t in texts:
+                if isinstance(t, dict) and t.get('value'):
+                    details.append(f"        {t.get('label', 'Text')}: {t['value']}")
+        details += [f"  Total pieces: {pieces}", f"  Item total:   C${float(item.item_total or 0):.2f}", ""]
 
-        def add_image(field, path):
-            if field and getattr(field, "name", None):
-                try:
-                    zip_file.writestr(path, field.read())
-                except Exception:
-                    pass
+        if item.design_details:
+            details += ["DESIGN (print / embroidery, texts, notes)", item.design_details, ""]
+        if item.personal_image:
+            details.append("Customer photo: customer_photo file in this folder")
 
-        add_image(item.Front_Image, f"{item_folder}/mockups/front.png")
-        add_image(item.Back_Image, f"{item_folder}/mockups/back.png")
-        add_image(item.Left_Image, f"{item_folder}/mockups/left.png")
-        add_image(item.Right_Image, f"{item_folder}/mockups/right.png")
-
-        add_image(item.Front_Desgin_Image, f"{item_folder}/designs_hd/front.png")
-        add_image(item.Back_Desgin_Image, f"{item_folder}/designs_hd/back.png")
-        add_image(item.Left_Desgin_Image, f"{item_folder}/designs_hd/left.png")
-        add_image(item.Right_Desgin_Image, f"{item_folder}/designs_hd/right.png")
-
-        user_folder = f"{item_folder}/user_uploaded_images"
+        # Pictures and files
+        add_media_url(item.image, f"{item_folder}/product_photo")
+        add_file(item.personal_image, f"{item_folder}/customer_photo{os.path.splitext(item.personal_image.name)[1] if item.personal_image else ''}")
+        add_file(item.Front_Image, f"{item_folder}/mockups/front.png")
+        add_file(item.Back_Image, f"{item_folder}/mockups/back.png")
+        add_file(item.Left_Image, f"{item_folder}/mockups/left.png")
+        add_file(item.Right_Image, f"{item_folder}/mockups/right.png")
+        add_file(item.Front_Desgin_Image, f"{item_folder}/print_files/front.png")
+        add_file(item.Back_Desgin_Image, f"{item_folder}/print_files/back.png")
+        add_file(item.Left_Desgin_Image, f"{item_folder}/print_files/left.png")
+        add_file(item.Right_Desgin_Image, f"{item_folder}/print_files/right.png")
         for uploaded in item.uploaded_files.all():
-            zip_file.writestr(
-                f"{user_folder}/{uploaded.filename or os.path.basename(uploaded.file.name)}",
-                uploaded.file.read()
-            )
+            add_file(uploaded.file, f"{item_folder}/customer_uploads/{uploaded.side + '_' if uploaded.side else ''}"
+                                    f"{uploaded.filename or os.path.basename(uploaded.file.name)}")
 
-        zip_file.writestr(f"{item_folder}/item_details.txt", "\n".join(details))
+        zip_file.writestr(f"{item_folder}/DETAILS.txt", "\n".join(details))
 
     zip_file.close()
     buffer.seek(0)

@@ -9,6 +9,7 @@ from django.contrib import messages
 # Register your models here.
 from .models import *
 from django.utils.html import format_html
+from django.utils.html import format_html_join  # order page: sizes + customer text per item
 from newecom.settings import ADMIN_LINK , MEDIA_ROOT
 from django.urls import path, reverse
 from django.shortcuts import redirect
@@ -46,10 +47,15 @@ class OrderItemInline(admin.StackedInline):
     model = OrderItem
     extra = 0
     show_change_link = False  # we will use a custom button instead
-    readonly_fields = ('image_thumbnail', 'details_button')
-    
+    readonly_fields = ('image_thumbnail', 'details_button', 'item_type', 'pieces')
+
     fields = (
-        ('image_thumbnail', 'details_button', 'image'),
+        # Client (Dec 2026): everything about an item on the order page itself -
+        # what kind it is and every size with the customer's text, no need to open "More details"
+        ('item_type',),
+        ('pieces',),
+        # 'image' (a long base64 text) is not shown any more - the picture is in image_thumbnail
+        ('image_thumbnail', 'details_button'),
 
         ('Order_Type', 'unity_price', 'item_total'),
 
@@ -69,6 +75,31 @@ class OrderItemInline(admin.StackedInline):
         return format_html('<a class="button" href="{}" target="_blank">More details</a>', url)
     details_button.short_description = "Details"
 
+    def item_type(self, obj):
+        """CUSTOM / BLANK / SHOP badge + name - same 3 groups as the order ZIP."""
+        if not obj.pk:
+            return "-"
+        from .utils.order_package import item_kind
+        kind = item_kind(obj)
+        color = {'Custom': '#5A6F52', 'Blank': '#6b7280', 'Shop': '#B5651D'}[kind]
+        name = obj.shop_design.name if obj.shop_design else obj.product_name
+        on = f' (printed on {obj.order_item.product_name})' if obj.shop_design and obj.order_item else ''
+        return format_html(
+            '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:{};color:#fff;'
+            'font-weight:700;letter-spacing:.04em">{}</span> <b style="font-size:14px">{}</b>{} &middot; {}',
+            color, kind.upper(), name, on, obj.color or '')
+    item_type.short_description = "Item"
+
+    def pieces(self, obj):
+        """Every size and quantity; for Shop designs the customer's text for each piece."""
+        if not obj.pk:
+            return "-"
+        rows = format_html_join(
+            '', '<tr><td style="padding:2px 12px 2px 0"><b>{}</b> &times; {}</td><td style="padding:2px 0">{}</td></tr>',
+            ((s.size, s.quantity, s.personalization_display() if s.personalization else '') for s in obj.sizes.all()))
+        return format_html('<table style="border-collapse:collapse">{}</table>', rows) if rows else "-"
+    pieces.short_description = "Sizes / customer text"
+
 # ---------------- Order Admin ----------------
 class OrderAdmin(admin.ModelAdmin):
     fields = (
@@ -85,7 +116,15 @@ class OrderAdmin(admin.ModelAdmin):
         ('special_instructions',)
     )
     
-    list_display = ('name', 'Order_number', 'created', 'phone', 'total', 'Active', 'nofity', 'zip_button')
+    list_display = ('name', 'Order_number', 'created', 'phone', 'total', 'items_summary', 'Active', 'nofity', 'zip_button')
+
+    def items_summary(self, obj):
+        """e.g. "Custom 1 · Shop 2" - what kind of items are in the order (same groups as the ZIP)."""
+        from collections import Counter
+        from .utils.order_package import item_kind
+        counts = Counter(item_kind(i) for i in obj.orderitem_set.all())
+        return ' · '.join(f'{k} {counts[k]}' for k in ('Custom', 'Blank', 'Shop') if counts[k]) or '-'
+    items_summary.short_description = 'Items'
     list_filter = ('order_id', 'name', 'phone', 'Active', 'created')
     list_editable = ('Active',)
     search_fields = ('name', 'created', 'phone', 'email', 'Order_number', 'address')
