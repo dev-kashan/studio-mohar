@@ -756,7 +756,14 @@ def checkout(request):
             return redirect(checkout_session.url, code=303)
 
         except Exception as e:
-            return JsonResponse({'error': str(e)}, status=400)
+            # Was a bare {"error": ""} page (e.g. a session problem has no message). Now the real
+            # reason goes to the server log and the customer stays on the checkout page with a message.
+            import traceback
+            print(f'Checkout failed ({type(e).__name__}): {e}')
+            traceback.print_exc()
+            messages.error(request, 'We could not open the payment page. Please try again - '
+                                    'if it keeps happening, email us at hello@mohar.ca.')
+            return redirect('/checkout/')
 
     # GET request
     allcategory = []
