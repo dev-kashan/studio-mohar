@@ -3177,6 +3177,12 @@ input[type=number] {
     float: none; font-size: 16px; font-weight: 700; color: var(--sm-ink);
 }
 
+/* Checkout: no big empty band under the items (last card 12px + <hr> 16/21px + old 67px top margin
+   on "Shipping Type" from checkout.html's own CSS) */
+#your-order .basket-product:last-child { margin-bottom: 0; }
+#your-order ~ hr { margin: 16px 0; }
+#your-order ~ .custom-shipping-options { margin-top: 0 !important; }
+
 /* Checkout sidebar is narrow: smaller photo */
 #your-order .basket-product { padding: 12px; }
 #your-order .basket-product .item { gap: 12px; }
