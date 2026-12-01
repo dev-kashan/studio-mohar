@@ -988,20 +988,17 @@ def stripe_success(request):
     order_items = []
 
     for item in order.orderitem_set.all():
-        # Determine image URL
-        if item.image:
-            if item.image.startswith("data:"):
-                # print('first if')
-                image_src = request.build_absolute_uri(item.Front_Image.url)
-            elif item.image.startswith("/media"):
-                # print('elif')
-                image_src = request.build_absolute_uri(item.image)
-            else:
-                # print('esle 1')
-                image_src = request.build_absolute_uri(item.Front_Image.url)
+        # Determine image URL. A design without a front picture used to crash this page
+        # (Front_Image.url with no file) right after the customer had paid - now it just has no picture.
+        front_url = item.Front_Image.url if item.Front_Image else ''
+        if item.image and item.image.startswith("/media"):
+            image_src = request.build_absolute_uri(item.image)
+        elif front_url:
+            image_src = request.build_absolute_uri(front_url)
+        elif item.image and item.image.startswith("http"):
+            image_src = item.image
         else:
-            # print('esle 2')
-            image_src = request.build_absolute_uri(item.Front_Image.url)
+            image_src = ''
 
         # Sizes - assuming order_item has related sizes with quantity and unit_price
         sizes = item.sizes.all()  # Queryset
